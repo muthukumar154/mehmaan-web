@@ -31,6 +31,33 @@ export interface Gap {
   createdAt: string;
 }
 
+export const INQUIRY_STATUSES = ["collecting", "waiting_user", "quoted", "won", "lost"] as const;
+export type InquiryStatus = (typeof INQUIRY_STATUSES)[number];
+
+/** Statuses staff may set by hand; the rest belong to the conversation. */
+export const INQUIRY_STAFF_STATUSES = ["quoted", "won", "lost"] as const;
+
+export interface InquiryStay {
+  checkIn: string | null;
+  checkOut: string | null;
+  adults: number | null;
+  children: number | null;
+  rooms: number | null;
+}
+
+export interface Inquiry {
+  id: string;
+  conversationId: string | null;
+  leadId: string;
+  status: InquiryStatus;
+  stay: InquiryStay;
+  room: { name: string | null; nightlyRate: number | null; currency: string | null } | null;
+  guest: { name: string | null; phone: string | null; email: string | null };
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Overview {
   conversations: {
     total: number;
@@ -39,6 +66,7 @@ export interface Overview {
     byChannel: Record<string, number>;
   };
   leads: { total: number; byStatus: Record<string, number> };
+  inquiries: { open: number; byStatus: Record<string, number> };
   gaps: { open: number };
   recentGaps: Gap[];
   recentLeads: Lead[];
@@ -168,6 +196,7 @@ function send<T>(method: "PATCH" | "DELETE", path: string, body?: unknown): Prom
 const k = {
   overview: (slug: string) => ["overview", slug] as const,
   leads: (slug: string) => ["leads", slug] as const,
+  inquiries: (slug: string) => ["inquiries", slug] as const,
   gaps: (slug: string) => ["gaps", slug] as const,
   sources: (slug: string) => ["kb", slug, "sources"] as const,
   source: (slug: string, key: string) => ["kb", slug, "source", key] as const,
@@ -209,6 +238,39 @@ export function useUpdateLead(slug: string) {
       send<{ lead: Lead }>("PATCH", `/api/hotels/${slug}/leads/${id}`, { status }),
     onSettled: () => {
       void client.invalidateQueries({ queryKey: k.leads(slug) });
+      void client.invalidateQueries({ queryKey: k.overview(slug) });
+    },
+  });
+}
+
+/* ── Enquiries ──────────────────────────────────────────────────────── */
+
+export function useInquiries(slug: string, status: InquiryStatus | "all") {
+  return useQuery({
+    queryKey: [...k.inquiries(slug), status],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (status !== "all") params.set("status", status);
+      return api<{ inquiries: Inquiry[]; byStatus: Record<string, number> }>(
+        `/api/hotels/${slug}/inquiries?${params}`,
+      );
+    },
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useUpdateInquiry(slug: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      status,
+    }: {
+      id: string;
+      status: (typeof INQUIRY_STAFF_STATUSES)[number];
+    }) => send<{ inquiry: Inquiry }>("PATCH", `/api/hotels/${slug}/inquiries/${id}`, { status }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: k.inquiries(slug) });
       void client.invalidateQueries({ queryKey: k.overview(slug) });
     },
   });

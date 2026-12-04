@@ -15,6 +15,7 @@ export const copy = {
     overview: "Overview",
     inbox: "Inbox",
     leads: "Leads",
+    inquiries: "Enquiries",
     knowledge: "Knowledge base",
     questions: "Guest questions",
     settings: "Settings",
@@ -31,9 +32,27 @@ export const copy = {
     widgetPromo: "One line of code puts your assistant on your site.",
     widgetPromoCta: "Get the snippet",
   },
+  inquiries: {
+    title: "Enquiries",
+    description:
+      "Stay requests the assistant collected from guests. Confirm availability with the guest, then mark the enquiry.",
+    empty: "No enquiries yet",
+    emptyDescription:
+      "When a guest asks for dates, the assistant records the stay here and emails your front desk once it is complete.",
+    emptyFiltered: "No enquiries match",
+    labels: {
+      collecting: "Collecting details",
+      waiting_user: "Awaiting confirmation",
+      quoted: "Quoted",
+      won: "Won",
+      lost: "Lost",
+    },
+    openChat: "Open chat",
+    unfinished: "Still missing",
+    noDates: "Dates not given",
+  },
   inbox: {
-    search: "Search name, phone or @handle",
-    filters: { all: "All", needs_human: "Needs you", mine: "Mine", unassigned: "Unassigned" },
+    search: "Search name, phone or @handle",    filters: { all: "All", needs_human: "Needs you", mine: "Mine", unassigned: "Unassigned" },
     empty: "No conversations here.",
     pick: "Select a conversation to read it.",
     loadOlder: "Load older messages",

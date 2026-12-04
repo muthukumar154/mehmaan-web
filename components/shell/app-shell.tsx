@@ -3,6 +3,7 @@
 import {
   BookOpen,
   Building2,
+  CalendarCheck,
   ChevronsUpDown,
   CircleHelp,
   Inbox,
@@ -15,8 +16,7 @@ import {
   Users,
   X,
   type LucideIcon,
-} from "lucide-react";
-import Link from "next/link";
+} from "lucide-react";import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -49,6 +49,7 @@ interface NavItem {
 const WORKSPACE: NavItem[] = [
   { href: "/overview", label: copy.shell.overview, icon: LayoutDashboard },
   { href: "/inbox", label: copy.shell.inbox, icon: Inbox, badge: "waiting" },
+  { href: "/inquiries", label: copy.shell.inquiries, icon: CalendarCheck },
   { href: "/leads", label: copy.shell.leads, icon: Users },
 ];
 const ASSISTANT: NavItem[] = [
