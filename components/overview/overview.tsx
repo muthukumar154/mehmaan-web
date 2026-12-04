@@ -3,6 +3,7 @@
 import {
   ArrowRight,
   BookOpen,
+  CalendarCheck,
   CircleHelp,
   Hand,
   MessagesSquare,
@@ -74,9 +75,9 @@ export function Overview() {
         </Link>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {isPending || !data ? (
-          Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-32 rounded-2xl" />)
+          Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-32 rounded-2xl" />)
         ) : (
           <>
             <StatCard
@@ -100,6 +101,15 @@ export function Overview() {
               icon={UserPlus}
               tone="teal"
             />
+            <Link href="/inquiries" className="block">
+              <StatCard
+                label="Open enquiries"
+                value={data.inquiries.open}
+                hint={`${data.inquiries.byStatus.waiting_user ?? 0} awaiting confirmation`}
+                icon={CalendarCheck}
+                tone="rose"
+              />
+            </Link>
             <StatCard
               label="Unanswered questions"
               value={data.gaps.open}
