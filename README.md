@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mehmaan AI — web
 
-## Getting Started
+The staff workspace, the marketing site and the embeddable guest widget. Next.js
+16 App Router, React 19, TanStack Query, Tailwind, shadcn components.
 
-First, run the development server:
+This app has no server-side data layer of its own: every screen is a client
+component that calls [`mehmaan-api`](../mehmaan-api) from the browser with the
+Better Auth session cookie.
+
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp .env.example .env.local     # NEXT_PUBLIC_API_URL=http://localhost:3000
+pnpm dev                       # http://localhost:3001
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`NEXT_PUBLIC_API_URL` is baked into the bundle at build time, so changing it means
+a rebuild, not just a restart. The API must list this origin in `CORS_ORIGIN`, and
+its `BETTER_AUTH_URL` must point at the API — one mismatch and every request 401s
+in the browser while `curl` works fine.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Routes
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Route | Who | What |
+|---|---|---|
+| `/` | public | marketing page, package and pricing copy, demo-request form |
+| `/login` | public | email and password sign-in against the API |
+| `/overview` | signed in | conversation counts, channel mix, open leads, unanswered questions |
+| `/inbox` | signed in | live conversation list, message thread, staff reply, assign, resolve |
+| `/leads` | signed in | pipeline board, status changes |
+| `/knowledge` | signed in | knowledge sources, search, ingest and delete |
+| `/questions` | signed in | questions the assistant could not answer; answer writes to the knowledge base |
+| `/settings` | signed in | hotel profile, assistant persona, team, channel health, widget snippet |
+| `/admin` | platform admin | every hotel, demo requests, job queue, health |
+| `/embed/[slug]` | public | the guest chat, loaded in an iframe by `public/widget.js` |
 
-## Learn More
+Owners manage settings and knowledge; staff answer guests. The gate is
+`canManage(role)` in `components/shell/page.tsx`, layered on top of the API's own
+permission checks — never instead of them.
 
-To learn more about Next.js, take a look at the following resources:
+## How data flows
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `lib/config.ts` — `API_URL`, trailing slashes stripped.
+- `lib/auth-client.ts` — Better Auth client pointed at the API's `/api/auth`.
+- `lib/api.ts` — one `fetch` wrapper: credentials included, 401 redirects to
+  `/login`, API errors surface as `ApiError` with the server's message.
+- `lib/queries.ts`, `lib/workspace.ts` — every TanStack Query hook and the exact
+  response shapes the API returns. Add new endpoints here, not inline in components.
+- `lib/realtime.ts` — subscribes to `/api/hotels/:slug/events` and invalidates the
+  relevant queries. The stream carries notifications only; the refetch is what
+  actually loads data, so permissions are always re-checked by the API.
+- `lib/hotel-store.ts` — the hotel chosen in the switcher, per browser. A user in
+  several hotels sees whichever one they picked.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Conventions
 
-## Deploy on Vercel
+- All UI copy lives in `lib/copy.ts` so a second language can be added in one file.
+- `app/(app)/*` is behind the shell; `app/(marketing)/*` and `app/embed/*` are not.
+- Pages set `export const instant = false` when they cannot render without a
+  session. With cache components enabled, that is what keeps them out of the
+  static shell instead of rendering a wrong first frame.
+- Read `AGENTS.md` before touching this app: this Next.js version differs from
+  older documentation, and `node_modules/next/dist/docs/` is the source of truth.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Checks
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+pnpm typecheck
+pnpm lint
+pnpm build
+```
+
+There is no component test suite yet. The inbox — optimistic send, SSE refetch and
+pagination — is where regressions will hide first, so changes there deserve a
+manual pass against the API.
