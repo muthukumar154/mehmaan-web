@@ -4,8 +4,9 @@ The staff workspace, the marketing site and the embeddable guest widget. Next.js
 16 App Router, React 19, TanStack Query, Tailwind, shadcn components.
 
 This app has no server-side data layer of its own: every screen is a client
-component that calls [`mehmaan-api`](../mehmaan-api) from the browser with the
-Better Auth session cookie.
+component that calls the API
+([`muthukumar154/mehmaan-api`](https://github.com/muthukumar154/mehmaan-api))
+from the browser with the Better Auth session cookie.
 
 ## Setup
 
