@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title">
+  <title id="title">Mehmaan AI — modern mark</title>
+  <defs>
+    <linearGradient id="mm-grad" x1="20" y1="24" x2="140" y2="140" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4338CA"/>
+      <stop offset="1" stop-color="#0D9488"/>
+    </linearGradient>
+  </defs>
+  <!-- Chat bubble with tail -->
+  <rect x="20" y="28" width="112" height="92" rx="28" fill="url(#mm-grad)"/>
+  <path d="M42 112 L34 140 L70 118 Z" fill="url(#mm-grad)"/>
+  <!-- M for Mehmaan, drawn as one stroke -->
+  <path d="M50 96 V54 L76 82 L102 54 V96" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- AI spark -->
+  <path d="M138 14 Q140 26 150 28 Q140 30 138 42 Q136 30 126 28 Q136 26 138 14 Z" fill="#0D9488"/>
+</svg>

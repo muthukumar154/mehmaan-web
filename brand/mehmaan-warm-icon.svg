@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title">
+  <title id="title">Mehmaan AI — warm hospitality mark</title>
+  <!-- Doorway arch: the guest is welcomed in -->
+  <path d="M40 136 V72 A40 40 0 0 1 120 72 V136" fill="none" stroke="#C8553D" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Diya flame: the welcome lamp -->
+  <path d="M80 64 C95 82 97 98 80 112 C63 98 65 82 80 64 Z" fill="#F4A024"/>
+  <path d="M80 82 C87 91 88 99 80 106 C72 99 73 91 80 82 Z" fill="#FFD27A"/>
+  <!-- Diya bowl -->
+  <path d="M54 114 H106 Q102 132 80 132 Q58 132 54 114 Z" fill="#1F6F6B"/>
+  <!-- Threshold -->
+  <line x1="26" y1="142" x2="134" y2="142" stroke="#1F6F6B" stroke-width="6" stroke-linecap="round"/>
+</svg>
