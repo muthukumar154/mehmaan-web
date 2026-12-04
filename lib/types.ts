@@ -50,8 +50,23 @@ export interface Message {
   createdAt: string;
 }
 
+export interface ConversationContext {
+  intent?: string | null;
+  stage?: string | null;
+  pendingFields: string[];
+  selectedRoom?: string | null;
+  stay?: {
+    checkIn?: string | null;
+    checkOut?: string | null;
+    adults?: number | null;
+    children?: number | null;
+    rooms?: number | null;
+  } | null;
+}
+
 export interface ConversationDetail extends ConversationSummary {
   messages: Message[];
+  context?: ConversationContext | null;
 }
 
 export type InboxFilter = "all" | "needs_human" | "mine" | "unassigned";

@@ -1,6 +1,7 @@
 "use client";
 
-import { Bot, Hand, Loader2, UserCheck, UserMinus } from "lucide-react";
+import { Bot, CalendarCheck, Hand, Loader2, UserCheck, UserMinus } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -127,6 +128,8 @@ function Loaded({ slug, conversation, userId }: { slug: string; conversation: Co
         </div>
       </header>
 
+      <StayBar conversation={conversation} />
+
       <div ref={scroller} className="flex-1 space-y-3 overflow-y-auto bg-slate-50/70 px-4 py-4">
         {canLoadOlder ? (
           <div className="flex justify-center">
@@ -147,6 +150,71 @@ function Loaded({ slug, conversation, userId }: { slug: string; conversation: Co
       </div>
 
       <Composer slug={slug} conversation={conversation} />
+    </div>
+  );
+}
+
+const FIELD_LABEL: Record<string, string> = {
+  checkIn: "check-in",
+  checkOut: "check-out",
+  adults: "guests",
+  children: "children",
+  rooms: "rooms",
+};
+
+/**
+ * The stay the assistant has collected, kept beside the conversation so staff
+ * do not have to open another page to see what the guest asked for. It reads
+ * the turn context rather than a second request, and links to the enquiries
+ * page where the status can be moved.
+ */
+function StayBar({ conversation }: { conversation: ConversationDetail }) {
+  const stay = conversation.context?.stay;
+  const context = conversation.context;
+  if (!stay && context?.stage !== "booking") return null;
+
+  const format = (iso?: string | null) => {
+    if (!iso) return null;
+    const date = new Date(`${iso}T00:00:00`);
+    if (Number.isNaN(date.getTime())) return iso;
+    return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(date);
+  };
+  const checkIn = format(stay?.checkIn);
+  const checkOut = format(stay?.checkOut);
+  const range =
+    checkIn && checkOut
+      ? `${checkIn} → ${checkOut}`
+      : checkIn
+        ? `from ${checkIn}`
+        : checkOut
+          ? `until ${checkOut}`
+          : copy.conversation.stayNoDates;
+
+  const bits: string[] = [];
+  if (stay?.adults) bits.push(`${stay.adults} ${stay.adults === 1 ? "adult" : "adults"}`);
+  if (stay?.children) bits.push(`${stay.children} ${stay.children === 1 ? "child" : "children"}`);
+  if (stay?.rooms) bits.push(`${stay.rooms} ${stay.rooms === 1 ? "room" : "rooms"}`);
+  if (context?.selectedRoom) bits.push(context.selectedRoom);
+
+  const pending = (context?.pendingFields ?? []).map((field) => FIELD_LABEL[field] ?? field);
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-indigo-100 bg-indigo-50/60 px-4 py-2 text-xs text-indigo-900">
+      <CalendarCheck className="size-4 text-indigo-500" />
+      <span className="font-semibold">{copy.conversation.stayRequest}</span>
+      <span>{range}</span>
+      {bits.length ? <span className="text-indigo-700/80">{bits.join(" · ")}</span> : null}
+      {pending.length ? (
+        <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800">
+          {copy.conversation.stayNeeds(pending.join(", "))}
+        </span>
+      ) : null}
+      <Link
+        href="/inquiries"
+        className="ml-auto font-medium text-indigo-600 hover:text-indigo-800 hover:underline"
+      >
+        {copy.conversation.viewEnquiries}
+      </Link>
     </div>
   );
 }

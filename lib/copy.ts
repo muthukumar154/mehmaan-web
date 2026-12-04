@@ -74,6 +74,10 @@ export const copy = {
     repliedInApp: (channel: string) => `Replied in the ${channel} app`,
     bot: "Bot",
     staff: "Staff",
+    stayRequest: "Stay request",
+    stayNeeds: (fields: string) => `Still needs ${fields}`,
+    stayNoDates: "Dates not given yet",
+    viewEnquiries: "View enquiries",
   },
   composer: {
     placeholder: "Type a reply… (Enter to send, Shift+Enter for a new line)",
