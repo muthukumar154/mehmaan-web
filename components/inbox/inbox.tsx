@@ -1,0 +1,72 @@
+"use client";
+
+import { MessagesSquare } from "lucide-react";
+import { useDeferredValue, useState } from "react";
+import { useHotel } from "@/components/shell/hotel-context";
+import { copy } from "@/lib/copy";
+import { useConversations } from "@/lib/queries";
+import type { InboxFilter } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { ConversationList } from "./conversation-list";
+import { ConversationView } from "./conversation-view";
+
+export function Inbox() {
+  const { me, hotel, live: connected } = useHotel();
+  const [filter, setFilter] = useState<InboxFilter>("all");
+  const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
+  // A deep link (e.g. from Leads) opens one conversation: /inbox?c=<id>.
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("c"),
+  );
+
+  const list = useConversations(hotel.slug, filter, deferredSearch);
+
+  return (
+    <div className="flex h-full">
+      <section className="flex w-[360px] shrink-0 flex-col border-r bg-white">
+        <div className="flex items-center justify-between px-4 pt-4">
+          <h1 className="text-lg font-semibold text-[#1E1B4B]">
+            {copy.shell.inbox}
+            {list.data ? (
+              <span className="ml-2 text-sm font-normal text-muted-foreground">{list.data.total}</span>
+            ) : null}
+          </h1>
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 text-xs",
+              connected ? "text-teal-700" : "text-muted-foreground",
+            )}
+          >
+            <span className={cn("size-2 rounded-full", connected ? "animate-pulse bg-[#0D9488]" : "bg-slate-300")} />
+            {connected ? copy.inbox.live : copy.inbox.reconnecting}
+          </span>
+        </div>
+        <div className="min-h-0 flex-1">
+          <ConversationList
+            conversations={list.data?.conversations}
+            loading={list.isPending}
+            filter={filter}
+            onFilter={setFilter}
+            search={search}
+            onSearch={setSearch}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            userId={me.user.id}
+          />
+        </div>
+      </section>
+
+      <section className="min-w-0 flex-1">
+        {selectedId ? (
+          <ConversationView key={`${hotel.slug}:${selectedId}`} slug={hotel.slug} id={selectedId} userId={me.user.id} />
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
+            <MessagesSquare className="size-10 text-slate-300" />
+            <p className="text-sm">{copy.inbox.pick}</p>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
