@@ -27,6 +27,10 @@ export function MessageBubble({ message }: { message: Message }) {
   const source = message.payload?.source;
   const fromApp = typeof source === "string" && source.endsWith("_app");
   const delivery = message.payload?.delivery;
+  const interactive = message.payload?.interactive;
+  const choice = message.payload?.choice;
+  const offered = interactive?.options ?? [];
+  const hasChoices = Boolean(offered.length || interactive?.cta || interactive?.flow);
 
   const label = inbound
     ? null
@@ -59,6 +63,36 @@ export function MessageBubble({ message }: { message: Message }) {
             {inbound ? null : <DeliveryIcon status={delivery?.status} />}
           </div>
         </div>
+        {!inbound && hasChoices ? (
+          <div
+            className="flex flex-wrap justify-end gap-1 px-1"
+            aria-label={copy.conversation.choicesOffered}
+          >
+            {offered.map((option) => (
+              <span
+                key={option.id}
+                className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-600"
+              >
+                {option.title}
+              </span>
+            ))}
+            {interactive?.cta ? (
+              <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] text-sky-700">
+                {interactive.cta.label}
+              </span>
+            ) : null}
+            {interactive?.flow ? (
+              <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] text-indigo-700">
+                {interactive.flow.cta}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        {inbound && choice && choice.title !== choice.value ? (
+          <div className="px-1 text-[11px] text-muted-foreground">
+            {copy.conversation.guestTapped(choice.title)}
+          </div>
+        ) : null}
         {delivery?.status === "failed" && delivery.errorTitle ? (
           <div className="px-1 text-right text-[11px] text-destructive">{delivery.errorTitle}</div>
         ) : null}

@@ -77,6 +77,8 @@ export const copy = {
     stayRequest: "Stay request",
     stayNeeds: (fields: string) => `Still needs ${fields}`,
     stayNoDates: "Dates not given yet",
+    choicesOffered: "Choices offered",
+    guestTapped: (title: string) => `Tapped "${title}"`,
     viewEnquiries: "View enquiries",
   },
   composer: {

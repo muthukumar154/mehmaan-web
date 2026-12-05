@@ -45,6 +45,23 @@ export interface Message {
   payload: {
     source?: string;
     delivery?: { status?: string; errorTitle?: string | null };
+    interactive?: {
+      kind?: "buttons" | "list" | "cta_url" | "flow";
+      options?: Array<{
+        id: string;
+        title: string;
+        value: string;
+        description?: string | null;
+      }>;
+      cta?: { label: string; url: string };
+      flow?: { id: string; token: string; cta: string };
+    } | null;
+    choice?: {
+      id: string;
+      title: string;
+      value: string;
+      kind?: string | null;
+    } | null;
     [key: string]: unknown;
   } | null;
   createdAt: string;
