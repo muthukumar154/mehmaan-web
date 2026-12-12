@@ -52,7 +52,13 @@ export const copy = {
     noDates: "Dates not given",
   },
   inbox: {
-    search: "Search name, phone or @handle",    filters: { all: "All", needs_human: "Needs you", mine: "Mine", unassigned: "Unassigned" },
+    search: "Search name, phone or @handle",    filters: {
+      all: "All",
+      needs_human: "Needs you",
+      mine: "Mine",
+      unassigned: "Unassigned",
+      resolved: "Resolved",
+    },
     empty: "No conversations here.",
     pick: "Select a conversation to read it.",
     loadOlder: "Load older messages",
@@ -63,7 +69,11 @@ export const copy = {
   conversation: {
     assignToMe: "Assign to me",
     release: "Release",
-    resolve: "Hand back to bot",
+    resolve: "Resolve",
+    resolved: "Resolved",
+    resolvedHint: "The guest's next message starts a new session with the welcome message.",
+    resolvedDivider: (name: string | null) => (name ? `Resolved by ${name}` : "Chat resolved"),
+    newSessionNote: "New session starts with the guest's next message",
     assignedToYou: "Assigned to you",
     assignedToOther: "Assigned to a teammate",
     botPaused: "Bot paused",

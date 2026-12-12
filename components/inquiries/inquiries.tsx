@@ -58,7 +58,12 @@ function guests(inquiry: Inquiry): string {
   const { adults, children } = inquiry.stay;
   const parts: string[] = [];
   if (adults) parts.push(`${adults} ${adults === 1 ? "adult" : "adults"}`);
-  if (children) parts.push(`${children} ${children === 1 ? "child" : "children"}`);
+  if (children) {
+    const ages = inquiry.childAges?.length
+      ? ` (ages ${inquiry.childAges.map((age) => (age === 0 ? "under 1" : age)).join(", ")})`
+      : "";
+    parts.push(`${children} ${children === 1 ? "child" : "children"}${ages}`);
+  }
   return parts.join(", ") || "Not given";
 }
 
@@ -137,6 +142,9 @@ export function Inquiries() {
                             {guests(inquiry)}
                             {inquiry.stay.rooms ? ` · ${inquiry.stay.rooms} room${inquiry.stay.rooms === 1 ? "" : "s"}` : ""}
                           </p>
+                          {inquiry.guest.email ? (
+                            <p className="truncate text-xs text-slate-400">{inquiry.guest.email}</p>
+                          ) : null}
                         </div>
                       </div>
                     </td>
@@ -145,6 +153,11 @@ export function Inquiries() {
                       {missing(inquiry).length ? (
                         <p className="text-xs text-amber-600">
                           {copy.inquiries.unfinished}: {missing(inquiry).join(", ")}
+                        </p>
+                      ) : null}
+                      {inquiry.specialRequests ? (
+                        <p className="mt-0.5 line-clamp-2 max-w-64 text-xs text-slate-500" title={inquiry.specialRequests}>
+                          “{inquiry.specialRequests}”
                         </p>
                       ) : null}
                     </td>

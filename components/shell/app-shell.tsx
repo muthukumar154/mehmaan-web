@@ -62,6 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { data: me, isPending, error } = useMe();
   const [picked, pickHotel] = useStoredHotel();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname();
   const hotelForEvents = me?.hotels.find((candidate) => candidate.slug === picked) ?? me?.hotels[0];
   const { connected } = useHotelEvents(hotelForEvents?.slug ?? null);
 
@@ -84,6 +85,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     // api() already redirects on 401. A failed background refetch keeps the
     // last good data on screen, so this only shows before the first load.
     return <p className="p-6 text-sm text-destructive">{error?.message ?? "Couldn't load your account."}</p>;
+  }
+
+  // The platform area draws its own frame (AdminShell), not the hotel sidebar.
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    return <div className="h-full">{children}</div>;
   }
 
   const hotel = me.hotels.find((candidate) => candidate.slug === picked) ?? me.hotels[0];

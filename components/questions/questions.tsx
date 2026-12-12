@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CircleHelp, Lightbulb, Loader2, Sparkles, X } from "lucide-react";
+import { Check, CircleHelp, History, Lightbulb, Loader2, Pencil, RotateCcw, Sparkles, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { canManage, EmptyState, PageBody, PageHeader, Panel, Pill } from "@/components/shell/page";
@@ -80,7 +80,7 @@ export function Questions() {
                 key={gap.id}
                 slug={hotel.slug}
                 gap={gap}
-                editable={editable && tab === "open"}
+                editable={editable && tab !== "dismissed"}
                 autoFocus={gap.id === focusId}
               />
             ))}
@@ -111,9 +111,13 @@ function GapCard({
   editable: boolean;
   autoFocus: boolean;
 }) {
+  const answered = gap.status === "answered";
   const [open, setOpen] = useState(autoFocus);
-  const [answer, setAnswer] = useState("");
-  const { answer: save, dismiss } = useGapActions(slug);
+  // A reopened question keeps its last answer as a draft to improve.
+  const [answer, setAnswer] = useState(gap.answer ?? "");
+  const { answer: save, edit, dismiss } = useGapActions(slug);
+  const mutation = answered ? edit : save;
+  const unchanged = answered && answer.trim() === (gap.answer ?? "").trim();
 
   return (
     <article
@@ -133,15 +137,36 @@ function GapCard({
               Asked {gap.occurrences} time{gap.occurrences === 1 ? "" : "s"}
             </Pill>
             <span>Last asked {shortTime(gap.lastAskedAt)}</span>
-            {gap.status === "answered" ? (
+            {answered ? (
               <Pill tone="emerald">
                 <Check className="size-3" />
                 In knowledge base
               </Pill>
             ) : null}
+            {!answered && gap.reaskedAt ? (
+              <Pill tone="amber">
+                <RotateCcw className="size-3" />
+                Asked again after answering
+              </Pill>
+            ) : !answered && gap.answer ? (
+              <Pill tone="slate">
+                <History className="size-3" />
+                Answer removed · draft kept
+              </Pill>
+            ) : null}
           </div>
         </div>
       </div>
+
+      {gap.answer && !open ? (
+        <div className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
+          <p className="mb-1 text-xs font-medium text-slate-500">
+            {answered ? "Published answer" : gap.reaskedAt ? "Current answer (still live)" : "Draft"}
+            {gap.answeredAt ? ` · ${shortTime(gap.answeredAt)}` : ""}
+          </p>
+          <p className="line-clamp-4 whitespace-pre-wrap">{gap.answer}</p>
+        </div>
+      ) : null}
 
       {editable ? (
         open ? (
@@ -155,45 +180,65 @@ function GapCard({
               className="field"
             />
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setOpen(false)}>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setOpen(false);
+                  setAnswer(gap.answer ?? "");
+                }}
+              >
                 Cancel
               </Button>
               <Button
-                disabled={answer.trim().length < 5 || save.isPending}
+                disabled={answer.trim().length < 5 || unchanged || mutation.isPending}
                 onClick={() =>
-                  save.mutate(
+                  mutation.mutate(
                     { id: gap.id, answer },
                     {
-                      onSuccess: () => toast.success("Added to the knowledge base"),
+                      onSuccess: () => {
+                        toast.success(
+                          answered ? "Answer updated · live in a few seconds" : "Added to the knowledge base",
+                        );
+                        setOpen(false);
+                      },
                       onError: (error) => toast.error(error.message),
                     },
                   )
                 }
               >
-                {save.isPending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-                Save answer
+                {mutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+                {answered ? "Publish new answer" : "Save answer"}
               </Button>
             </div>
           </div>
         ) : (
           <div className="mt-4 flex gap-2 border-t border-slate-100 pt-4">
-            <Button onClick={() => setOpen(true)} className="flex-1">
-              <Sparkles className="size-4" />
-              Answer
-            </Button>
-            <Button
-              variant="outline"
-              disabled={dismiss.isPending}
-              onClick={() =>
-                dismiss.mutate(gap.id, {
-                  onSuccess: () => toast("Dismissed"),
-                  onError: (error) => toast.error(error.message),
-                })
-              }
-            >
-              <X className="size-4" />
-              Dismiss
-            </Button>
+            {answered ? (
+              <Button variant="outline" onClick={() => setOpen(true)} className="flex-1">
+                <Pencil className="size-4" />
+                Edit answer
+              </Button>
+            ) : (
+              <Button onClick={() => setOpen(true)} className="flex-1">
+                <Sparkles className="size-4" />
+                {gap.answer ? "Improve answer" : "Answer"}
+              </Button>
+            )}
+            {answered ? null : (
+              <Button
+                variant="outline"
+                disabled={dismiss.isPending}
+                onClick={() =>
+                  dismiss.mutate(gap.id, {
+                    onSuccess: () => toast("Dismissed"),
+                    onError: (error) => toast.error(error.message),
+                  })
+                }
+              >
+                <X className="size-4" />
+                Dismiss
+              </Button>
+            )}
           </div>
         )
       ) : null}

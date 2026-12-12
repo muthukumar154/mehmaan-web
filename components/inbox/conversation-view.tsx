@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, CalendarCheck, Hand, Loader2, UserCheck, UserMinus } from "lucide-react";
+import { Bot, CalendarCheck, CheckCircle2, Hand, Loader2, UserCheck, UserMinus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -76,7 +76,15 @@ function Loaded({ slug, conversation, userId }: { slug: string; conversation: Co
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
-          {conversation.botPaused ? (
+          {conversation.status === "resolved" ? (
+            <span
+              title={copy.conversation.resolvedHint}
+              className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700"
+            >
+              <CheckCircle2 className="size-3" />
+              {copy.conversation.resolved}
+            </span>
+          ) : conversation.botPaused ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">
               <Hand className="size-3" />
               {copy.conversation.botPaused}
@@ -119,9 +127,13 @@ function Loaded({ slug, conversation, userId }: { slug: string; conversation: Co
               {copy.conversation.assignToMe}
             </Button>
           )}
-          {conversation.botPaused || conversation.status === "waiting_human" ? (
-            <Button disabled={resolve.isPending} onClick={() => resolve.mutate(undefined, { onError })}>
-              <Bot className="size-4" />
+          {conversation.status !== "resolved" && conversation.status !== "opted_out" ? (
+            <Button
+              disabled={resolve.isPending}
+              title={copy.conversation.resolvedHint}
+              onClick={() => resolve.mutate(undefined, { onError })}
+            >
+              <CheckCircle2 className="size-4" />
               {copy.conversation.resolve}
             </Button>
           ) : null}

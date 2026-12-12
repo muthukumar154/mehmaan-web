@@ -45,8 +45,31 @@ export interface Message {
   payload: {
     source?: string;
     delivery?: { status?: string; errorTitle?: string | null };
+    /** Catalogue answer: cards, a photo or a PDF (structured content). */
+    content?: {
+      kind?: "category" | "item" | "rooms";
+      /** The welcome message's MP4. */
+      video?: { url: string } | null;
+      cards?: Array<{
+        id: string;
+        title: string;
+        subtitle?: string;
+        imageUrl: string | null;
+        room?: {
+          name: string;
+          mealPlan: string | null;
+          currency: string;
+          nightlyRate: number | null;
+          total: number | null;
+          nights: number | null;
+          roomsLeft: number | null;
+        } | null;
+      }>;
+      images?: Array<{ url: string }>;
+      document?: { url: string; label: string } | null;
+    };
     interactive?: {
-      kind?: "buttons" | "list" | "cta_url" | "flow";
+      kind?: "buttons" | "list" | "cta_url" | "cards";
       options?: Array<{
         id: string;
         title: string;
@@ -54,7 +77,19 @@ export interface Message {
         description?: string | null;
       }>;
       cta?: { label: string; url: string };
-      flow?: { id: string; token: string; cta: string };
+    } | null;
+    /** A submitted booking form (inbound messages of type "form"). */
+    form?: {
+      guestName: string;
+      phone: string;
+      email: string;
+      checkIn: string;
+      checkOut: string;
+      adults: number;
+      children: number;
+      childAges: number[];
+      rooms: number;
+      specialRequests: string | null;
     } | null;
     choice?: {
       id: string;
@@ -86,4 +121,4 @@ export interface ConversationDetail extends ConversationSummary {
   context?: ConversationContext | null;
 }
 
-export type InboxFilter = "all" | "needs_human" | "mine" | "unassigned";
+export type InboxFilter = "all" | "needs_human" | "mine" | "unassigned" | "resolved";

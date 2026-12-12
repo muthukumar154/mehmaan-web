@@ -9,7 +9,7 @@ import type { ConversationSummary, InboxFilter } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ChannelBadge } from "./channel-badge";
 
-const FILTERS: InboxFilter[] = ["all", "needs_human", "mine", "unassigned"];
+const FILTERS: InboxFilter[] = ["all", "needs_human", "mine", "unassigned", "resolved"];
 
 interface Props {
   conversations: ConversationSummary[] | undefined;
@@ -97,8 +97,9 @@ function Row({
 }) {
   const name = displayName(conversation.contact, conversation.channelUserId, conversation.channel);
   const needsHuman = conversation.status === "waiting_human";
+  const resolved = conversation.status === "resolved";
   // The guest spoke last and nobody (bot or staff) has answered yet.
-  const awaiting = conversation.lastMessageRole === "guest";
+  const awaiting = conversation.lastMessageRole === "guest" && !resolved;
   const preview =
     (conversation.lastMessageRole && conversation.lastMessageRole !== "guest"
       ? `${conversation.lastMessageRole === "staff" ? "You" : "Bot"}: `
@@ -129,6 +130,11 @@ function Row({
             <span className={cn("truncate text-sm", awaiting ? "text-slate-900" : "text-slate-500")}>
               {preview}
             </span>
+            {resolved ? (
+              <span className="ml-auto shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                {copy.conversation.resolved}
+              </span>
+            ) : null}
             {needsHuman ? (
               <span className="ml-auto shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
                 {copy.inbox.filters.needs_human}

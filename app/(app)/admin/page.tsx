@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
-import { Admin } from "@/components/admin/admin";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Admin console" };
-
-/** Renders once the browser has a session (see AppShell), so it is never instant. */
-export const instant = false;
-
+/** The platform area opens on the hotel list. */
 export default function Page() {
-  return <Admin />;
+  redirect("/admin/hotels");
 }
