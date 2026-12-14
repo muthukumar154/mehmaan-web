@@ -3,6 +3,7 @@
 import { CheckCircle2, Info, Loader2, Search, ShieldAlert, XCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { BookingEngineManager } from "@/components/booking-engine/manager";
 import { Panel } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { testDjubo, useConfigActions, type DjuboTestResult, type HotelConfig } from "@/lib/admin";
@@ -12,6 +13,11 @@ import { SecretRow } from "../secret-row";
 const PROVIDERS = [
   { value: "none", label: "None — enquiry only", hint: "The assistant records stay requests; staff confirm availability and rates." },
   { value: "djubo", label: "Djubo", hint: "Live availability and nightly rates from Djubo (read-only quoting)." },
+  {
+    value: "direct",
+    label: "Mehmaan booking engine",
+    hint: "Our own rooms, rates and availability (set up below). Guests send booking requests; the hotel accepts them.",
+  },
 ];
 
 export function BookingTab({ slug, config }: { slug: string; config: HotelConfig }) {
@@ -24,6 +30,7 @@ export function BookingTab({ slug, config }: { slug: string; config: HotelConfig
   const [form, setForm] = useState(initial);
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
   const djubo = form.type === "djubo";
+  const direct = form.type === "direct";
   const djuboSecrets = config.secrets.filter((secret) => secret.key.startsWith("djubo."));
   const djuboReady = djuboSecrets.every((secret) => secret.configured && !secret.unreadable);
 
@@ -41,7 +48,7 @@ export function BookingTab({ slug, config }: { slug: string; config: HotelConfig
     <div className="space-y-6">
       <Panel title="Booking provider" description="Where availability and rates come from for this hotel.">
         <div className="space-y-5 p-5">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             {PROVIDERS.map((provider) => (
               <label
                 key={provider.value}
@@ -65,14 +72,16 @@ export function BookingTab({ slug, config }: { slug: string; config: HotelConfig
               </label>
             ))}
           </div>
-          <Field label="Default room id" hint="Provider room used when the guest doesn't name one. Optional.">
-            <input
-              className="field max-w-sm font-mono text-xs"
-              value={form.defaultRoomId}
-              onChange={(event) => setForm({ ...form, defaultRoomId: event.target.value })}
-              placeholder="e.g. DLX-KING"
-            />
-          </Field>
+          {direct ? null : (
+            <Field label="Default room id" hint="Provider room used when the guest doesn't name one. Optional.">
+              <input
+                className="field max-w-sm font-mono text-xs"
+                value={form.defaultRoomId}
+                onChange={(event) => setForm({ ...form, defaultRoomId: event.target.value })}
+                placeholder="e.g. DLX-KING"
+              />
+            </Field>
+          )}
         </div>
         <div className="border-t border-slate-100">
           <ToggleRow
@@ -85,7 +94,19 @@ export function BookingTab({ slug, config }: { slug: string; config: HotelConfig
         <SaveBar dirty={dirty} saving={save.isPending} onSave={submit} onReset={() => setForm(initial)} />
       </Panel>
 
-      {djubo || djuboSecrets.some((secret) => secret.configured) ? (
+      {direct ? (
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-[15px] font-semibold text-slate-900">Rooms &amp; rates</h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Room types, rate plans, prices, availability and booking settings for the Mehmaan booking engine.
+            </p>
+          </div>
+          <BookingEngineManager slug={slug} platformAdmin />
+        </section>
+      ) : null}
+
+      {!direct && (djubo || djuboSecrets.some((secret) => secret.configured)) ? (
         <Panel title="Djubo credentials" description="Encrypted at rest. Revealing a value needs your password and is logged.">
           {!config.booking.djuboAvailable ? (
             <Notice>
@@ -104,7 +125,7 @@ export function BookingTab({ slug, config }: { slug: string; config: HotelConfig
         </Panel>
       ) : null}
 
-      {djuboReady && config.booking.djuboAvailable ? <DjuboTest slug={slug} /> : null}
+      {!direct && djuboReady && config.booking.djuboAvailable ? <DjuboTest slug={slug} /> : null}
     </div>
   );
 }

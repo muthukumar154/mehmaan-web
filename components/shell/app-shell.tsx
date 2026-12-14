@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BedDouble,
   BookOpen,
   Building2,
   CalendarCheck,
@@ -38,6 +39,7 @@ import { useHotelEvents } from "@/lib/realtime";
 import { useOverview } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import { HotelContext } from "./hotel-context";
+import { canManage } from "./page";
 
 interface NavItem {
   href: string;
@@ -284,6 +286,9 @@ function Sidebar({
                 {copy.shell.groupWorkspace}
               </p>
               {WORKSPACE.map(renderItem)}
+              {hotel.bookingEngine && canManage(hotel.role)
+                ? renderItem({ href: "/rooms", label: copy.shell.rooms, icon: BedDouble })
+                : null}
             </div>
             <div className="space-y-0.5">
               <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-indigo-200/40">

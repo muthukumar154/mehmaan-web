@@ -3,7 +3,15 @@ export type HotelRole = "owner" | "staff" | "platform_admin";
 export interface Me {
   user: { id: string; email: string; name: string };
   platformAdmin: boolean;
-  hotels: Array<{ id: string; slug: string; name: string; status: string; role: HotelRole }>;
+  hotels: Array<{
+    id: string;
+    slug: string;
+    name: string;
+    status: string;
+    role: HotelRole;
+    /** Takes bookings through the Mehmaan booking engine (provider "direct"). */
+    bookingEngine: boolean;
+  }>;
 }
 
 export type Channel = "whatsapp" | "instagram" | "web";
