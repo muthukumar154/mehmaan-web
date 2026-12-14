@@ -16,6 +16,7 @@ export const copy = {
     inbox: "Inbox",
     leads: "Leads",
     inquiries: "Enquiries",
+    reservations: "Bookings",
     rooms: "Rooms & rates",
     knowledge: "Knowledge base",
     questions: "Guest questions",

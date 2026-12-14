@@ -5,7 +5,12 @@ import { useEffect, useState } from "react";
 import { API_URL } from "./config";
 import { keys } from "./queries";
 
-const EVENTS = ["message.created", "message.updated", "conversation.updated"] as const;
+const EVENTS = [
+  "message.created",
+  "message.updated",
+  "conversation.updated",
+  "reservation.updated",
+] as const;
 
 /**
  * Subscribes to the hotel's Server-Sent Events and refetches whatever changed.
@@ -31,6 +36,7 @@ export function useHotelEvents(slug: string | null): { connected: boolean } {
       void client.invalidateQueries({ queryKey: [...keys.conversations(slug), "list"] });
       void client.invalidateQueries({ queryKey: ["overview", slug] });
       void client.invalidateQueries({ queryKey: ["leads", slug] });
+      void client.invalidateQueries({ queryKey: ["reservations", slug] });
       if (conversationId) {
         void client.invalidateQueries({ queryKey: keys.conversation(slug, conversationId) });
       }

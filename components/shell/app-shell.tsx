@@ -3,6 +3,7 @@
 import {
   BedDouble,
   BookOpen,
+  BookCheck,
   Building2,
   CalendarCheck,
   ChevronsUpDown,
@@ -24,6 +25,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -267,12 +269,14 @@ function Sidebar({
               {me.hotels.length > 1 ? <ChevronsUpDown className="size-4 text-indigo-200/60" /> : null}
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-60">
-              <DropdownMenuLabel>{copy.shell.switchHotel}</DropdownMenuLabel>
-              {me.hotels.map((option) => (
-                <DropdownMenuItem key={option.slug} onClick={() => onPickHotel(option.slug)}>
-                  {option.name}
-                </DropdownMenuItem>
-              ))}
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{copy.shell.switchHotel}</DropdownMenuLabel>
+                {me.hotels.map((option) => (
+                  <DropdownMenuItem key={option.slug} onClick={() => onPickHotel(option.slug)}>
+                    {option.name}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -286,6 +290,9 @@ function Sidebar({
                 {copy.shell.groupWorkspace}
               </p>
               {WORKSPACE.map(renderItem)}
+              {hotel.bookingEngine
+                ? renderItem({ href: "/reservations", label: copy.shell.reservations, icon: BookCheck })
+                : null}
               {hotel.bookingEngine && canManage(hotel.role)
                 ? renderItem({ href: "/rooms", label: copy.shell.rooms, icon: BedDouble })
                 : null}
@@ -339,7 +346,9 @@ function Sidebar({
             </span>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-56">
-            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{me.user.email}</DropdownMenuLabel>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{me.user.email}</DropdownMenuLabel>
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => void signOut()}>
               <LogOut className="size-4" />
