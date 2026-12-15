@@ -6,8 +6,11 @@
     "dev": "next dev -p 3001",
     "build": "next build",
     "start": "next start -p 3001",
+    "dev:retail": "next dev apps/retail -p 3003",
+    "build:retail": "next build apps/retail",
+    "start:retail": "next start apps/retail -p 3003",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/retail"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

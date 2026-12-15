@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, post } from "./api";
 import { API_URL } from "./config";
+import type { Industry } from "./industry";
 
 /* ── Types (mirror mehmaan-api responses) ───────────────────────────── */
 
@@ -170,6 +171,7 @@ export interface HotelSettings {
   id: string;
   slug: string;
   name: string;
+  industry?: Industry;
   timezone: string;
   status: string;
   address: Record<string, string | null> | null;
@@ -664,6 +666,7 @@ export function useAdminActions() {
       mutationFn: (input: {
         name: string;
         slug: string;
+        industry: Industry;
         timezone?: string;
         city?: string;
         owner: { email: string; name?: string; password?: string };

@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
 import { shortTime } from "@/lib/format";
+import type { Industry } from "@/lib/industry";
 import {
   useAdminActions,
   useDemoRequests,
@@ -242,10 +243,12 @@ function Health() {
 export function CreateHotel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { createHotel } = useAdminActions();
   const router = useRouter();
-  const empty = { name: "", slug: "", city: "", timezone: "Asia/Kolkata", email: "", ownerName: "", password: "" };
+  const empty = { industry: "hotel" as Industry, name: "", slug: "", city: "", timezone: "Asia/Kolkata", email: "", ownerName: "", password: "" };
   const [form, setForm] = useState(empty);
   const [slugTouched, setSlugTouched] = useState(false);
   const [needsPassword, setNeedsPassword] = useState(false);
+
+  const noun = form.industry === "retail" ? "Shop" : "Hotel";
 
   const slugify = (value: string) =>
     value
@@ -257,6 +260,7 @@ export function CreateHotel({ open, onClose }: { open: boolean; onClose: () => v
   function submit() {
     createHotel.mutate(
       {
+        industry: form.industry,
         name: form.name,
         slug: form.slug,
         city: form.city || undefined,
@@ -265,7 +269,7 @@ export function CreateHotel({ open, onClose }: { open: boolean; onClose: () => v
       },
       {
         onSuccess: (result) => {
-          toast.success(result.createdAccount ? "Hotel and owner account created" : "Hotel created");
+          toast.success(result.createdAccount ? `${noun} and owner account created` : `${noun} created`);
           const slug = form.slug;
           setForm(empty);
           setSlugTouched(false);
@@ -287,12 +291,24 @@ export function CreateHotel({ open, onClose }: { open: boolean; onClose: () => v
     <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Onboard a new hotel</DialogTitle>
-          <DialogDescription>Creates the hotel and links its owner. Channels are connected afterwards.</DialogDescription>
+          <DialogTitle>Onboard a new business</DialogTitle>
+          <DialogDescription>Creates the business and links its owner. Channels are connected afterwards.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1.5 sm:col-span-2">
-            <span className="text-sm font-medium">Hotel name</span>
+            <span className="text-sm font-medium">Business type</span>
+            <select
+              className="field"
+              value={form.industry}
+              onChange={(event) => setForm({ ...form, industry: event.target.value as Industry })}
+            >
+              <option value="hotel">Hotel</option>
+              <option value="retail">Shop (retail)</option>
+            </select>
+            <span className="block text-xs text-slate-500">This can&apos;t be changed later.</span>
+          </label>
+          <label className="space-y-1.5 sm:col-span-2">
+            <span className="text-sm font-medium">{noun} name</span>
             <input
               className="field"
               value={form.name}
@@ -357,7 +373,7 @@ export function CreateHotel({ open, onClose }: { open: boolean; onClose: () => v
             onClick={submit}
           >
             {createHotel.isPending ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
-            Create hotel
+            Create {noun.toLowerCase()}
           </Button>
         </div>
       </DialogContent>

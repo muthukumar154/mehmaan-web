@@ -8,9 +8,18 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useConfigActions, type HotelConfig } from "@/lib/admin";
 import { shortTime } from "@/lib/format";
+import { industryOf } from "@/lib/industry";
 import { useAdminOverview } from "@/lib/workspace";
 
 type Tab = "agent" | "booking" | "channels" | "members";
+
+interface Check {
+  icon: LucideIcon;
+  title: string;
+  value: string;
+  tone: "emerald" | "slate" | "amber";
+  tab: Tab;
+}
 
 export function OverviewTab({ config, onOpenTab }: { config: HotelConfig; onOpenTab: (tab: Tab) => void }) {
   const { hotel, agent, booking, channels, secrets } = config;
@@ -20,7 +29,7 @@ export function OverviewTab({ config, onOpenTab }: { config: HotelConfig; onOpen
   const storedSecrets = secrets.filter((secret) => secret.configured).length;
   const channelCount = [channels.whatsappEnabled, channels.instagramEnabled].filter(Boolean).length;
 
-  const checks: Array<{ icon: LucideIcon; title: string; value: string; tone: "emerald" | "slate" | "amber"; tab: Tab }> = [
+  const hotelChecks: Check[] = [
     {
       icon: Bot,
       title: "Agent",
@@ -40,6 +49,9 @@ export function OverviewTab({ config, onOpenTab }: { config: HotelConfig; onOpen
       tone: booking.type === "djubo" ? (booking.djuboAvailable ? "emerald" : "amber") : "slate",
       tab: "booking",
     },
+  ];
+  const checks: Check[] = [
+    ...(industryOf(hotel) === "hotel" ? hotelChecks : []),
     {
       icon: Plug,
       title: "Channels",

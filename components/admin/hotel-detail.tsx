@@ -25,6 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
 import { useHotelConfig, type HotelConfig } from "@/lib/admin";
 import { initials } from "@/lib/format";
+import { industryOf } from "@/lib/industry";
 import { cn } from "@/lib/utils";
 import { ActivityTab } from "./tabs/activity";
 import { AgentTab } from "./tabs/agent";
@@ -45,6 +46,9 @@ const TABS: Array<{ key: Tab; label: string; icon: LucideIcon }> = [
   { key: "members", label: "Members", icon: Users },
   { key: "activity", label: "Activity", icon: History },
 ];
+
+/** These configure the hotel assistant and bookings, which a shop does not have. */
+const HOTEL_TABS: ReadonlySet<Tab> = new Set<Tab>(["agent", "content", "booking"]);
 
 function readTab(): Tab {
   if (typeof window === "undefined") return "overview";
@@ -73,7 +77,7 @@ export function HotelDetail() {
 
 function HotelDetailInner({ slug }: { slug: string }) {
   const { data, isPending, error } = useHotelConfig(slug);
-  const [tab, setTabState] = useState<Tab>(readTab);
+  const [requestedTab, setTabState] = useState<Tab>(readTab);
 
   function setTab(next: Tab) {
     setTabState(next);
@@ -104,13 +108,18 @@ function HotelDetailInner({ slug }: { slug: string }) {
     );
   }
 
+  const retail = industryOf(data.hotel) === "retail";
+  const tabs = retail ? TABS.filter((option) => !HOTEL_TABS.has(option.key)) : TABS;
+  // A link to a hotel-only tab opens the overview for a shop.
+  const tab = tabs.some((option) => option.key === requestedTab) ? requestedTab : "overview";
+
   return (
     <div className="h-full overflow-y-auto">
       <Header config={data} />
 
       <div className="sticky top-0 z-10 border-b border-slate-200/70 bg-canvas/90 px-4 backdrop-blur sm:px-8">
         <nav className="-mb-px flex gap-1 overflow-x-auto" aria-label="Hotel configuration">
-          {TABS.map((option) => {
+          {tabs.map((option) => {
             const Icon = option.icon;
             const active = tab === option.key;
             return (
@@ -184,6 +193,7 @@ function Header({ config }: { config: HotelConfig }) {
               <span className={cn("size-1.5 rounded-full", hotel.status === "active" ? "bg-emerald-500" : "bg-amber-500")} />
               {hotel.status}
             </Pill>
+            {industryOf(hotel) === "retail" ? <Pill tone="amber">Shop</Pill> : null}
             {config.agent.orchestrator ? <Pill tone="violet">Specialist agents</Pill> : null}
           </div>
           <p className="mt-0.5 font-mono text-xs text-slate-500">{hotel.slug}</p>

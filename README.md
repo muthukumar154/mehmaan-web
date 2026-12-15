@@ -21,6 +21,23 @@ a rebuild, not just a restart. The API must list this origin in `CORS_ORIGIN`, a
 its `BETTER_AUTH_URL` must point at the API — one mismatch and every request 401s
 in the browser while `curl` works fine.
 
+## Two apps, one repository
+
+The hotel product is the Next.js app at the root. The retail (shop) product is a
+second app in `apps/retail`, which imports the shared sign-in form, inbox, UI
+components and `lib` from the root (`@/…`); its own files are `@retail/…`.
+
+```bash
+cp apps/retail/.env.example apps/retail/.env.local
+pnpm dev:retail                # http://localhost:3003
+pnpm build:retail
+```
+
+Each app lists only its own kind of business (`meFor` in `lib/industry.ts`).
+Platform admins create both kinds from the admin console here. The API must list
+both origins: `CORS_ORIGIN=http://localhost:3001,http://localhost:3003`. The
+Dockerfile builds the hotel app only.
+
 ## Routes
 
 | Route | Who | What |
@@ -70,6 +87,7 @@ permission checks — never instead of them.
 pnpm typecheck
 pnpm lint
 pnpm build
+pnpm build:retail
 ```
 
 There is no component test suite yet. The inbox — optimistic send, SSE refetch and

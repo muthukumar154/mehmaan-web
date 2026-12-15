@@ -4,10 +4,11 @@ import { Building2, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
-import { EmptyState } from "@/components/shell/page";
+import { EmptyState, Pill } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { initials } from "@/lib/format";
+import { industryOf } from "@/lib/industry";
 import { useAdminOverview } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import { CreateHotel } from "./platform-pages";
@@ -108,7 +109,10 @@ function HotelList({ selected }: { selected: string | null }) {
                       {initials(hotel.name)}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-slate-900">{hotel.name}</span>
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-sm font-medium text-slate-900">{hotel.name}</span>
+                        {industryOf(hotel) === "retail" ? <Pill tone="amber">Shop</Pill> : null}
+                      </span>
                       <span className="block truncate font-mono text-[11px] text-slate-500">{hotel.slug}</span>
                     </span>
                     <span

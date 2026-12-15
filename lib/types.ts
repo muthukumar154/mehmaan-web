@@ -1,5 +1,7 @@
 export type HotelRole = "owner" | "staff" | "platform_admin";
 
+import type { Industry } from "./industry";
+
 export interface Me {
   user: { id: string; email: string; name: string };
   platformAdmin: boolean;
@@ -8,6 +10,7 @@ export interface Me {
     slug: string;
     name: string;
     status: string;
+    industry?: Industry;
     role: HotelRole;
     /** Takes bookings through the Mehmaan booking engine (provider "direct"). */
     bookingEngine: boolean;

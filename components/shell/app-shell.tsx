@@ -20,7 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -36,6 +36,7 @@ import { authClient } from "@/lib/auth-client";
 import { copy } from "@/lib/copy";
 import { initials } from "@/lib/format";
 import { useStoredHotel } from "@/lib/hotel-store";
+import { meFor } from "@/lib/industry";
 import { useMe } from "@/lib/queries";
 import { useHotelEvents } from "@/lib/realtime";
 import { useOverview } from "@/lib/workspace";
@@ -63,7 +64,9 @@ const ASSISTANT: NavItem[] = [
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { data: me, isPending, error } = useMe();
+  const { data, isPending, error } = useMe();
+  // Shops have their own app; this one only lists hotels.
+  const me = useMemo(() => (data ? meFor("hotel", data) : undefined), [data]);
   const [picked, pickHotel] = useStoredHotel();
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();

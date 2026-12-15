@@ -1,0 +1,6 @@
+import { redirect } from "next/navigation";
+
+/** No marketing site yet: the app opens on the inbox (or sign-in, without a session). */
+export default function Home() {
+  redirect("/inbox");
+}
