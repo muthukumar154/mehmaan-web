@@ -1,6 +1,6 @@
 "use client";
 
-import { Inbox, LogOut, Store, type LucideIcon } from "lucide-react";
+import { Inbox, LogOut, Plug, Store, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, type ReactNode } from "react";
@@ -18,6 +18,7 @@ import { BrandMark } from "./brand-mark";
 /** Products and orders join this list when their screens exist. */
 const NAV: Array<{ href: string; label: string; icon: LucideIcon }> = [
   { href: "/inbox", label: "Inbox", icon: Inbox },
+  { href: "/channels", label: "Channels", icon: Plug },
 ];
 
 /**

@@ -18,6 +18,8 @@ const ACTIONS: Record<string, { label: string; tone: "slate" | "indigo" | "amber
   "secret.clear": { label: "Credential cleared", tone: "amber" },
   "secret.reveal": { label: "Credential revealed", tone: "rose" },
   "secret.reveal_denied": { label: "Reveal denied", tone: "rose" },
+  "meta_app.set": { label: "Meta app set", tone: "indigo" },
+  "meta_app.clear": { label: "Meta app removed", tone: "amber" },
   "member.add": { label: "Member added", tone: "emerald" },
   "member.remove": { label: "Member removed", tone: "amber" },
   "conversation.assign": { label: "Conversation assigned", tone: "slate" },

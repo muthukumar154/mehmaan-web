@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { InstagramLogo, WhatsAppLogo } from "@/components/brand/channel-logos";
+import { MetaAppPanel } from "@/components/channels/meta-app-panel";
 import { Panel, Pill } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +47,7 @@ export function ChannelsTab({ slug, config }: { slug: string; config: HotelConfi
           <EncryptionWarning />
         </div>
       ) : null}
+      <MetaAppPanel slug={slug} />
       <WhatsAppCard
         key={remountKey(config.channels.whatsappEnabled, config.channels.whatsappPhoneNumberId, config.channels.whatsappDisplayName, secret("whatsapp.token")?.configured, secret("whatsapp.businessAccountId")?.preview)}
         slug={slug}

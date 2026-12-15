@@ -17,16 +17,15 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { InstagramLogo, WhatsAppLogo } from "@/components/brand/channel-logos";
+import { Channels } from "@/components/channels/channels";
 import { canManage, PageBody, PageHeader, Panel, Pill } from "@/components/shell/page";
 import { useHotel } from "@/components/shell/hotel-context";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { ApiError } from "@/lib/api";
-import { initials, shortTime } from "@/lib/format";
+import { initials } from "@/lib/format";
 import {
-  useChannels,
   useHotelSettings,
   useMemberActions,
   useMembers,
@@ -98,7 +97,7 @@ export function Settings() {
               <WelcomePanel slug={settings.slug} editable={editable} />
             </div>
           ) : tab === "channels" ? (
-            <Channels slug={hotel.slug} />
+            <Channels slug={hotel.slug} editable={editable} />
           ) : tab === "team" ? (
             <Team slug={hotel.slug} editable={editable} />
           ) : (
@@ -347,82 +346,6 @@ function ToggleRow({
         <p className="text-xs text-slate-500">{description}</p>
       </div>
       <Switch checked={checked} onCheckedChange={(value) => onChange(Boolean(value))} disabled={disabled} />
-    </div>
-  );
-}
-
-function Channels({ slug }: { slug: string }) {
-  const { data, isPending } = useChannels(slug);
-  if (isPending || !data) return <Skeleton className="h-64 rounded-2xl" />;
-
-  const igExpiry = data.instagram.neverExpires
-    ? "Token never expires"
-    : data.instagram.expiresAt
-      ? `Token expires ${shortTime(data.instagram.expiresAt)}`
-      : null;
-
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <ChannelCard
-        logo={<WhatsAppLogo className="size-7" />}
-        name="WhatsApp"
-        connected={data.whatsapp.enabled && data.whatsapp.credentials}
-        detail={data.whatsapp.displayName ?? (data.whatsapp.phoneNumberId ? `Number ID ${data.whatsapp.phoneNumberId}` : null)}
-        footnote={data.whatsapp.credentials ? "Access token stored securely" : "No access token yet"}
-        setup="pnpm wa:set-secret"
-      />
-      <ChannelCard
-        logo={<InstagramLogo className="size-7" />}
-        name="Instagram"
-        connected={data.instagram.enabled && data.instagram.credentials}
-        detail={data.instagram.username ? `@${data.instagram.username}` : null}
-        footnote={igExpiry ?? (data.instagram.credentials ? "Token stored" : "No access token yet")}
-        setup="pnpm ig:set-secret"
-      />
-      <div className="rounded-2xl border border-dashed border-slate-300 bg-white/50 p-5 md:col-span-2">
-        <p className="text-sm font-medium text-slate-700">Connecting a channel</p>
-        <p className="mt-1 text-sm text-slate-500">
-          Channels are connected by your Mehmaan administrator with the command shown on each card. Tokens are encrypted
-          and never shown in the dashboard.
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function ChannelCard({
-  logo,
-  name,
-  connected,
-  detail,
-  footnote,
-  setup,
-}: {
-  logo: ReactNode;
-  name: string;
-  connected: boolean;
-  detail: string | null;
-  footnote: string;
-  setup: string;
-}) {
-  return (
-    <div className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-soft">
-      <div className="flex items-start justify-between">
-        <span className="grid size-12 place-items-center rounded-2xl bg-slate-50 ring-1 ring-slate-100">{logo}</span>
-        {connected ? (
-          <Pill tone="emerald">
-            <span className="size-1.5 rounded-full bg-emerald-500" /> Connected
-          </Pill>
-        ) : (
-          <Pill>Not connected</Pill>
-        )}
-      </div>
-      <p className="mt-4 font-semibold text-slate-900">{name}</p>
-      <p className="text-sm text-slate-500">{detail ?? "—"}</p>
-      <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-        <span>{footnote}</span>
-        {!connected ? <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px]">{setup}</code> : null}
-      </div>
     </div>
   );
 }
