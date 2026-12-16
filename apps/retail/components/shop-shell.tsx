@@ -1,25 +1,19 @@
 "use client";
 
-import { Inbox, LogOut, Plug, Store, type LucideIcon } from "lucide-react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { BookOpen, Inbox, Plug, Ruler, Shield, Shirt, Store } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useMemo, type ReactNode } from "react";
+import { Frame, FrameSkeleton, Sidebar, type NavGroup } from "@/components/shell/frame";
 import { HotelContext } from "@/components/shell/hotel-context";
 import { EmptyState } from "@/components/shell/page";
-import { Skeleton } from "@/components/ui/skeleton";
-import { authClient } from "@/lib/auth-client";
 import { useStoredHotel } from "@/lib/hotel-store";
 import { meFor } from "@/lib/industry";
 import { useMe } from "@/lib/queries";
 import { useHotelEvents } from "@/lib/realtime";
-import { cn } from "@/lib/utils";
-import { BrandMark } from "./brand-mark";
-
-/** Products and orders join this list when their screens exist. */
-const NAV: Array<{ href: string; label: string; icon: LucideIcon }> = [
-  { href: "/inbox", label: "Inbox", icon: Inbox },
-  { href: "/channels", label: "Channels", icon: Plug },
-];
+import type { Me } from "@/lib/types";
+import { useOverview } from "@/lib/workspace";
+import { BRAND } from "@retail/brand";
+import { BrandIcon, BrandMark } from "./brand-mark";
 
 /**
  * The frame around every signed-in page. Shared screens read the business from
@@ -30,82 +24,88 @@ export function ShopShell({ children }: { children: ReactNode }) {
   const me = useMemo(() => (data ? meFor("retail", data) : undefined), [data]);
   const [picked, pickShop] = useStoredHotel();
   const pathname = usePathname();
-  const router = useRouter();
   const shop = me?.hotels.find((candidate) => candidate.slug === picked) ?? me?.hotels[0];
   const { connected } = useHotelEvents(shop?.slug ?? null);
 
-  async function signOut() {
-    await authClient.signOut();
-    router.replace("/login");
-  }
-
-  if (isPending && !me) return <Skeleton className="h-full rounded-none" />;
+  if (isPending && !me) return <FrameSkeleton />;
   if (!me) {
     return <p className="p-6 text-sm text-destructive">{error?.message ?? "Couldn't load your account."}</p>;
   }
 
+  // The platform area draws its own frame (ShopAdmin).
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    return <div className="h-full">{children}</div>;
+  }
+
   return (
-    <div className="flex h-full flex-col bg-canvas">
-      <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b bg-white px-4 py-2.5">
-        <BrandMark />
-        <nav className="flex gap-1" aria-label="Main">
-          {NAV.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || pathname.startsWith(`${href}/`);
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium",
-                  active ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100",
-                )}
-              >
-                <Icon className="size-4" />
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
-        <div className="ml-auto flex items-center gap-3">
-          {me.hotels.length > 1 ? (
-            <select
-              className="field w-auto!"
-              aria-label="Switch shop"
-              value={shop?.slug}
-              onChange={(event) => pickShop(event.target.value)}
-            >
-              {me.hotels.map((option) => (
-                <option key={option.slug} value={option.slug}>
-                  {option.name}
-                </option>
-              ))}
-            </select>
-          ) : shop ? (
-            <span className="text-sm font-medium text-slate-700">{shop.name}</span>
-          ) : null}
-          <button
-            onClick={() => void signOut()}
-            aria-label="Sign out"
-            className="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
-          >
-            <LogOut className="size-4" />
-          </button>
+    <Frame
+      logo={<BrandMark />}
+      sidebar={(close) => <ShopSidebar me={me} shop={shop} onPick={pickShop} close={close} />}
+    >
+      {shop ? (
+        <HotelContext.Provider value={{ me, hotel: shop, live: connected }}>{children}</HotelContext.Provider>
+      ) : (
+        <div className="grid h-full place-items-center p-6">
+          <EmptyState
+            icon={Store}
+            title="No shop yet"
+            description="Your account isn't linked to a shop yet. Ask the shop owner to invite you."
+          />
         </div>
-      </header>
-      <main className="min-h-0 flex-1">
-        {shop ? (
-          <HotelContext.Provider value={{ me, hotel: shop, live: connected }}>{children}</HotelContext.Provider>
-        ) : (
-          <div className="grid h-full place-items-center p-6">
-            <EmptyState
-              icon={Store}
-              title="No shop yet"
-              description="Your account isn't linked to a shop yet. Ask the shop owner to invite you."
-            />
-          </div>
-        )}
-      </main>
-    </div>
+      )}
+    </Frame>
+  );
+}
+
+function ShopSidebar({
+  me,
+  shop,
+  onPick,
+  close,
+}: {
+  me: Me;
+  shop: Me["hotels"][number] | undefined;
+  onPick: (slug: string) => void;
+  close: () => void;
+}) {
+  const overview = useOverview(shop?.slug ?? "");
+  const waiting = overview.data?.conversations.waitingHuman ?? 0;
+  /** Orders join the first group when their screen exists. */
+  const groups: NavGroup[] = shop
+    ? [
+        {
+          label: "Workspace",
+          items: [
+            { href: "/inbox", label: "Inbox", icon: Inbox, badge: { count: waiting, urgent: true } },
+            { href: "/products", label: "Products", icon: Shirt },
+            { href: "/size-charts", label: "Size charts", icon: Ruler },
+          ],
+        },
+        {
+          label: "Assistant",
+          items: [
+            { href: "/shop-info", label: "Shop info", icon: BookOpen },
+            { href: "/channels", label: "Channels", icon: Plug },
+          ],
+        },
+      ]
+    : [];
+  if (me.platformAdmin) {
+    groups.push({ label: "Platform", items: [{ href: "/admin", label: "Admin console", icon: Shield }] });
+  }
+
+  return (
+    <Sidebar
+      brand={{ icon: <BrandIcon />, name: BRAND.name, tagline: "Customer assistant" }}
+      me={me}
+      business={shop}
+      switchLabel="Switch shop"
+      onPick={(slug) => {
+        onPick(slug);
+        close();
+      }}
+      onNavigate={close}
+      groups={groups}
+    />
   );
 }

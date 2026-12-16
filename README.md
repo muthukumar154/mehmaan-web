@@ -34,9 +34,18 @@ pnpm build:retail
 ```
 
 Each app lists only its own kind of business (`meFor` in `lib/industry.ts`).
-Platform admins create both kinds from the admin console here. The API must list
+Both have the admin console under `/admin`: the hotel app's lists every business,
+the shop app's lists shops only (`AdminScope` in `components/admin/scope.tsx`).
+There a platform admin can also add a shop's products, size charts and shop info.
+The API must list
 both origins: `CORS_ORIGIN=http://localhost:3001,http://localhost:3003`. The
 Dockerfile builds the hotel app only.
+
+Shop screens: **Products** (owners add and edit and choose the product types,
+staff change stock), **Size
+charts**, and **Shop info**, which is the knowledge base in shop words
+(`components/knowledge/wording.ts`). Product photos are shrunk in the browser
+before upload (`lib/products.ts`).
 
 ## Routes
 

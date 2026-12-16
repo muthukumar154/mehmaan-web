@@ -34,6 +34,8 @@ export interface ConversationSummary {
   status: string;
   botPaused: boolean;
   handoff: { requestedAt?: string | null; reason?: string | null } | null;
+  /** Shops: a question the assistant left for the owner, while it keeps answering. */
+  ownerAttention?: { question: string; at: string } | null;
   assignedTo: string | null;
   assignedAt: string | null;
   leadId: string | null;
@@ -58,7 +60,7 @@ export interface Message {
     delivery?: { status?: string; errorTitle?: string | null };
     /** Catalogue answer: cards, a photo or a PDF (structured content). */
     content?: {
-      kind?: "category" | "item" | "rooms";
+      kind?: "category" | "item" | "rooms" | "product";
       /** The welcome message's MP4. */
       video?: { url: string } | null;
       cards?: Array<{

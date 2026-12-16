@@ -85,6 +85,8 @@ export function useOlderMessages(slug: string, id: string, oldestId: string | nu
 function refreshConversation(client: QueryClient, slug: string, id: string) {
   void client.invalidateQueries({ queryKey: keys.conversation(slug, id) });
   void client.invalidateQueries({ queryKey: [...keys.conversations(slug), "list"] });
+  // The sidebar counts chats that wait for a person.
+  void client.invalidateQueries({ queryKey: ["overview", slug] });
 }
 
 export function useAssign(slug: string, id: string) {
@@ -100,6 +102,15 @@ export function useResolve(slug: string, id: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () => post(`/api/hotels/${slug}/conversations/${id}/resolve`),
+    onSettled: () => refreshConversation(client, slug, id),
+  });
+}
+
+/** Shops: the assistant answers again without closing the chat. */
+export function useResume(slug: string, id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => post(`/api/hotels/${slug}/conversations/${id}/resume`),
     onSettled: () => refreshConversation(client, slug, id),
   });
 }

@@ -140,12 +140,17 @@ function Row({
                 {copy.inbox.filters.needs_human}
               </span>
             ) : null}
+            {conversation.ownerAttention && !needsHuman && !resolved ? (
+              <span className="ml-auto shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                {copy.conversation.needsAnswer}
+              </span>
+            ) : null}
             {conversation.assignedTo === userId ? (
               <span className="shrink-0 rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-medium text-indigo-800">
                 {copy.inbox.filters.mine}
               </span>
             ) : null}
-            {awaiting && !needsHuman ? (
+            {awaiting && !needsHuman && !conversation.ownerAttention ? (
               <span className="ml-auto size-2 shrink-0 rounded-full bg-[#0D9488]" aria-label={copy.inbox.awaitingReply} />
             ) : null}
           </div>

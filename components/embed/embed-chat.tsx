@@ -14,10 +14,12 @@ import {
 } from "@/lib/booking";
 import { API_URL } from "@/lib/config";
 import { initials } from "@/lib/format";
+import { industryOf, type Industry } from "@/lib/industry";
 
 interface HotelInfo {
   slug: string;
   name: string;
+  industry?: Industry;
   agentName: string;
   greeting: string | null;
   /** The welcome photo, MP4 or PDF, shown with the greeting. */
@@ -32,7 +34,7 @@ interface HotelInfo {
 
 /** A catalogue answer: cards to browse, or one item's photo and PDF. */
 interface ChatContent {
-  kind: "category" | "item" | "rooms";
+  kind: "category" | "item" | "rooms" | "product";
   intro: string;
   cards: Array<{
     id: string;
@@ -78,7 +80,10 @@ interface ChatResponse {
   link?: { label: string; url: string } | null;
 }
 
-const SUGGESTIONS = ["Is breakfast included?", "What time is check-in?", "Do you have parking?"];
+const SUGGESTIONS: Record<Industry, string[]> = {
+  hotel: ["Is breakfast included?", "What time is check-in?", "Do you have parking?"],
+  retail: ["Is COD available?", "How long does delivery take?", "Can I exchange?"],
+};
 
 function storage(): Storage | null {
   try {
@@ -165,7 +170,9 @@ export function EmbedChat() {
         text: replyText,
         content: body.reply ? (body.content ?? null) : null,
         // Cards carry their own buttons; otherwise show the reply's quick replies.
-        options: body.reply && !body.content?.cards?.length ? (body.options ?? []) : [],
+        // Other cards carry their own buttons.
+        options:
+          body.reply && (body.content?.kind === "product" || !body.content?.cards?.length) ? (body.options ?? []) : [],
         link: body.reply && body.link?.url?.startsWith("https://") ? body.link : null,
       },
     ]);
@@ -290,13 +297,16 @@ export function EmbedChat() {
       <div ref={scroller} className="flex-1 space-y-3 overflow-y-auto bg-slate-50 px-4 py-5">
         {hotel?.welcomeMedia ? <WelcomeMedia media={hotel.welcomeMedia} /> : null}
         <Bubble from="assistant">
-          {hotel?.greeting ?? `Hi! I'm ${agent}, the virtual assistant for ${hotel?.name ?? "the hotel"}. Ask me anything about your stay.`}
+          {hotel?.greeting ??
+            (hotel && industryOf(hotel) === "retail"
+              ? `Hi! Welcome to ${hotel.name}. Send a product code to see its price and sizes.`
+              : `Hi! I'm ${agent}, the virtual assistant for ${hotel?.name ?? "the hotel"}. Ask me anything about your stay.`)}
         </Bubble>
         {messages.length === 0 ? (
           <div className="flex flex-wrap gap-2 pt-1">
             {(hotel?.welcomeOptions?.length
               ? hotel.welcomeOptions
-              : SUGGESTIONS.map((suggestion) => ({ title: suggestion, value: suggestion }))
+              : SUGGESTIONS[industryOf(hotel ?? {})].map((suggestion) => ({ title: suggestion, value: suggestion }))
             ).map((option) => (
               <button
                 key={option.title}
@@ -491,7 +501,9 @@ function ContentReply({
       </div>
     );
   }
-  const photo = content.images[0];
+  // A product is sent as one card; its choices follow as quick replies.
+  const card = content.kind === "product" ? content.cards[0] : null;
+  const photo = card?.imageUrl ? { url: card.imageUrl, caption: card.title } : content.images[0];
   return (
     <div className="w-fit max-w-[85%] overflow-hidden rounded-2xl rounded-bl-md bg-white shadow-sm ring-1 ring-slate-100">
       {photo ? (

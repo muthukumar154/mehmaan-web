@@ -19,6 +19,7 @@ import {
   useJobStats,
 } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
+import { useAdminScope } from "./scope";
 
 /**
  * Platform-wide pages of the admin area: demo requests, the job queue, system
@@ -243,7 +244,8 @@ function Health() {
 export function CreateHotel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { createHotel } = useAdminActions();
   const router = useRouter();
-  const empty = { industry: "hotel" as Industry, name: "", slug: "", city: "", timezone: "Asia/Kolkata", email: "", ownerName: "", password: "" };
+  const { industry, base } = useAdminScope();
+  const empty = { industry: industry ?? ("hotel" as Industry), name: "", slug: "", city: "", timezone: "Asia/Kolkata", email: "", ownerName: "", password: "" };
   const [form, setForm] = useState(empty);
   const [slugTouched, setSlugTouched] = useState(false);
   const [needsPassword, setNeedsPassword] = useState(false);
@@ -275,7 +277,7 @@ export function CreateHotel({ open, onClose }: { open: boolean; onClose: () => v
           setSlugTouched(false);
           setNeedsPassword(false);
           onClose();
-          router.push(`/admin/hotels/${slug}`);
+          router.push(`${base}/${slug}`);
         },
         onError: (error) => {
           if (error instanceof ApiError && error.code === "password_required") {
@@ -291,22 +293,24 @@ export function CreateHotel({ open, onClose }: { open: boolean; onClose: () => v
     <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Onboard a new business</DialogTitle>
-          <DialogDescription>Creates the business and links its owner. Channels are connected afterwards.</DialogDescription>
+          <DialogTitle>Onboard a new {industry ? noun.toLowerCase() : "business"}</DialogTitle>
+          <DialogDescription>Creates the {industry ? noun.toLowerCase() : "business"} and links its owner. Channels are connected afterwards.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1.5 sm:col-span-2">
-            <span className="text-sm font-medium">Business type</span>
-            <select
-              className="field"
-              value={form.industry}
-              onChange={(event) => setForm({ ...form, industry: event.target.value as Industry })}
-            >
-              <option value="hotel">Hotel</option>
-              <option value="retail">Shop (retail)</option>
-            </select>
-            <span className="block text-xs text-slate-500">This can&apos;t be changed later.</span>
-          </label>
+          {industry ? null : (
+            <label className="space-y-1.5 sm:col-span-2">
+              <span className="text-sm font-medium">Business type</span>
+              <select
+                className="field"
+                value={form.industry}
+                onChange={(event) => setForm({ ...form, industry: event.target.value as Industry })}
+              >
+                <option value="hotel">Hotel</option>
+                <option value="retail">Shop (retail)</option>
+              </select>
+              <span className="block text-xs text-slate-500">This can&apos;t be changed later.</span>
+            </label>
+          )}
           <label className="space-y-1.5 sm:col-span-2">
             <span className="text-sm font-medium">{noun} name</span>
             <input
