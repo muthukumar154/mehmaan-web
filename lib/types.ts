@@ -3,7 +3,15 @@ export type HotelRole = "owner" | "staff" | "platform_admin";
 export interface Me {
   user: { id: string; email: string; name: string };
   platformAdmin: boolean;
-  hotels: Array<{ id: string; slug: string; name: string; status: string; role: HotelRole }>;
+  hotels: Array<{
+    id: string;
+    slug: string;
+    name: string;
+    status: string;
+    role: HotelRole;
+    /** Takes bookings through the Mehmaan booking engine (provider "direct"). */
+    bookingEngine: boolean;
+  }>;
 }
 
 export type Channel = "whatsapp" | "instagram" | "web";
@@ -45,13 +53,80 @@ export interface Message {
   payload: {
     source?: string;
     delivery?: { status?: string; errorTitle?: string | null };
+    /** Catalogue answer: cards, a photo or a PDF (structured content). */
+    content?: {
+      kind?: "category" | "item" | "rooms";
+      /** The welcome message's MP4. */
+      video?: { url: string } | null;
+      cards?: Array<{
+        id: string;
+        title: string;
+        subtitle?: string;
+        imageUrl: string | null;
+        room?: {
+          name: string;
+          mealPlan: string | null;
+          currency: string;
+          nightlyRate: number | null;
+          total: number | null;
+          nights: number | null;
+          roomsLeft: number | null;
+        } | null;
+      }>;
+      images?: Array<{ url: string }>;
+      document?: { url: string; label: string } | null;
+    };
+    interactive?: {
+      kind?: "buttons" | "list" | "cta_url" | "cards";
+      options?: Array<{
+        id: string;
+        title: string;
+        value: string;
+        description?: string | null;
+      }>;
+      cta?: { label: string; url: string };
+    } | null;
+    /** A submitted booking form (inbound messages of type "form"). */
+    form?: {
+      guestName: string;
+      phone: string;
+      email: string;
+      checkIn: string;
+      checkOut: string;
+      adults: number;
+      children: number;
+      childAges: number[];
+      rooms: number;
+      specialRequests: string | null;
+    } | null;
+    choice?: {
+      id: string;
+      title: string;
+      value: string;
+      kind?: string | null;
+    } | null;
     [key: string]: unknown;
   } | null;
   createdAt: string;
 }
 
-export interface ConversationDetail extends ConversationSummary {
-  messages: Message[];
+export interface ConversationContext {
+  intent?: string | null;
+  stage?: string | null;
+  pendingFields: string[];
+  selectedRoom?: string | null;
+  stay?: {
+    checkIn?: string | null;
+    checkOut?: string | null;
+    adults?: number | null;
+    children?: number | null;
+    rooms?: number | null;
+  } | null;
 }
 
-export type InboxFilter = "all" | "needs_human" | "mine" | "unassigned";
+export interface ConversationDetail extends ConversationSummary {
+  messages: Message[];
+  context?: ConversationContext | null;
+}
+
+export type InboxFilter = "all" | "needs_human" | "mine" | "unassigned" | "resolved";

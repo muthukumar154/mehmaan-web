@@ -1,8 +1,11 @@
 "use client";
 
 import {
+  BedDouble,
   BookOpen,
+  BookCheck,
   Building2,
+  CalendarCheck,
   ChevronsUpDown,
   CircleHelp,
   Inbox,
@@ -15,14 +18,14 @@ import {
   Users,
   X,
   type LucideIcon,
-} from "lucide-react";
-import Link from "next/link";
+} from "lucide-react";import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -38,6 +41,7 @@ import { useHotelEvents } from "@/lib/realtime";
 import { useOverview } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import { HotelContext } from "./hotel-context";
+import { canManage } from "./page";
 
 interface NavItem {
   href: string;
@@ -49,6 +53,7 @@ interface NavItem {
 const WORKSPACE: NavItem[] = [
   { href: "/overview", label: copy.shell.overview, icon: LayoutDashboard },
   { href: "/inbox", label: copy.shell.inbox, icon: Inbox, badge: "waiting" },
+  { href: "/inquiries", label: copy.shell.inquiries, icon: CalendarCheck },
   { href: "/leads", label: copy.shell.leads, icon: Users },
 ];
 const ASSISTANT: NavItem[] = [
@@ -61,6 +66,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { data: me, isPending, error } = useMe();
   const [picked, pickHotel] = useStoredHotel();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname();
   const hotelForEvents = me?.hotels.find((candidate) => candidate.slug === picked) ?? me?.hotels[0];
   const { connected } = useHotelEvents(hotelForEvents?.slug ?? null);
 
@@ -83,6 +89,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     // api() already redirects on 401. A failed background refetch keeps the
     // last good data on screen, so this only shows before the first load.
     return <p className="p-6 text-sm text-destructive">{error?.message ?? "Couldn't load your account."}</p>;
+  }
+
+  // The platform area draws its own frame (AdminShell), not the hotel sidebar.
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    return <div className="h-full">{children}</div>;
   }
 
   const hotel = me.hotels.find((candidate) => candidate.slug === picked) ?? me.hotels[0];
@@ -258,12 +269,14 @@ function Sidebar({
               {me.hotels.length > 1 ? <ChevronsUpDown className="size-4 text-indigo-200/60" /> : null}
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-60">
-              <DropdownMenuLabel>{copy.shell.switchHotel}</DropdownMenuLabel>
-              {me.hotels.map((option) => (
-                <DropdownMenuItem key={option.slug} onClick={() => onPickHotel(option.slug)}>
-                  {option.name}
-                </DropdownMenuItem>
-              ))}
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{copy.shell.switchHotel}</DropdownMenuLabel>
+                {me.hotels.map((option) => (
+                  <DropdownMenuItem key={option.slug} onClick={() => onPickHotel(option.slug)}>
+                    {option.name}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -277,6 +290,12 @@ function Sidebar({
                 {copy.shell.groupWorkspace}
               </p>
               {WORKSPACE.map(renderItem)}
+              {hotel.bookingEngine
+                ? renderItem({ href: "/reservations", label: copy.shell.reservations, icon: BookCheck })
+                : null}
+              {hotel.bookingEngine && canManage(hotel.role)
+                ? renderItem({ href: "/rooms", label: copy.shell.rooms, icon: BedDouble })
+                : null}
             </div>
             <div className="space-y-0.5">
               <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-indigo-200/40">
@@ -327,7 +346,9 @@ function Sidebar({
             </span>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-56">
-            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{me.user.email}</DropdownMenuLabel>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{me.user.email}</DropdownMenuLabel>
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => void signOut()}>
               <LogOut className="size-4" />

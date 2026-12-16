@@ -1,0 +1,15 @@
+# Secrets stay out of the image (standalone output would copy .env files).
+.env
+.env.*
+!.env.example
+
+node_modules
+.next
+out
+coverage
+*.log
+*.tsbuildinfo
+.git
+.vscode
+.idea
+Dockerfile

@@ -33,6 +33,7 @@ import {
   useSaveSettings,
   type HotelSettings,
 } from "@/lib/workspace";
+import { WelcomePanel } from "@/components/welcome/welcome-panel";
 import { cn } from "@/lib/utils";
 
 type Tab = "profile" | "assistant" | "channels" | "team" | "widget";
@@ -92,7 +93,10 @@ export function Settings() {
           ) : tab === "profile" ? (
             <ProfileForm key={settings.id} settings={settings} editable={editable} />
           ) : tab === "assistant" ? (
-            <AssistantForm key={settings.id} settings={settings} editable={editable} />
+            <div className="space-y-6">
+              <AssistantForm key={settings.id} settings={settings} editable={editable} />
+              <WelcomePanel slug={settings.slug} editable={editable} />
+            </div>
           ) : tab === "channels" ? (
             <Channels slug={hotel.slug} />
           ) : tab === "team" ? (
@@ -223,7 +227,6 @@ function AssistantForm({ settings, editable }: { settings: HotelSettings; editab
   const initial = {
     agentName: settings.persona.agentName,
     tone: settings.persona.tone,
-    greeting: settings.persona.greeting ?? "",
     signOff: settings.persona.signOff ?? "",
     defaultLocale: settings.persona.defaultLocale,
     useEmoji: settings.persona.useEmoji,
@@ -267,15 +270,6 @@ function AssistantForm({ settings, editable }: { settings: HotelSettings; editab
           <Field label="Tone of voice" hint="A few words, e.g. “warm, concise and helpful”.">
             <input className="field" value={form.tone} onChange={(event) => setForm({ ...form, tone: event.target.value })} />
           </Field>
-          <Field label="Greeting" hint="The first line a new guest sees.">
-            <textarea
-              className="field"
-              rows={2}
-              value={form.greeting}
-              onChange={(event) => setForm({ ...form, greeting: event.target.value })}
-              placeholder="Namaste! Welcome to …"
-            />
-          </Field>
           <Field label="Sign-off">
             <input
               className="field"
@@ -317,7 +311,7 @@ function AssistantForm({ settings, editable }: { settings: HotelSettings; editab
             </div>
           </div>
           <div className="max-w-[90%] rounded-2xl rounded-tl-md bg-white/10 px-3.5 py-2.5 text-sm leading-relaxed">
-            {form.greeting || `Hi! I'm ${form.agentName || "your assistant"}. How can I help with your stay?`}
+            {settings.persona.greeting || `Hi! I'm ${form.agentName || "your assistant"}. How can I help with your stay?`}
             {form.useEmoji ? " 😊" : ""}
           </div>
           <div className="ml-auto w-fit max-w-[80%] rounded-2xl rounded-tr-md bg-brand px-3.5 py-2.5 text-sm">

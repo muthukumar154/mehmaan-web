@@ -36,6 +36,8 @@ function filterParams(filter: InboxFilter): Record<string, string> {
       return { assignedTo: "me" };
     case "unassigned":
       return { assignedTo: "unassigned" };
+    case "resolved":
+      return { status: "resolved" };
     default:
       return {};
   }

@@ -1,32 +1,17 @@
 "use client";
 
-import {
-  Activity,
-  Building2,
-  CheckCircle2,
-  Inbox,
-  Loader2,
-  Mail,
-  MessagesSquare,
-  Plus,
-  RotateCcw,
-  Server,
-  ShieldAlert,
-  Users,
-  XCircle,
-} from "lucide-react";
+import { Activity, CheckCircle2, Inbox, Loader2, Plus, RotateCcw, Server, SlidersHorizontal, XCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EmptyState, PageBody, PageHeader, Panel, Pill, StatCard } from "@/components/shell/page";
+import { EmptyState, PageBody, PageHeader, Panel, Pill } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
 import { shortTime } from "@/lib/format";
-import { useMe } from "@/lib/queries";
 import {
   useAdminActions,
-  useAdminOverview,
   useDemoRequests,
   useHealth,
   useJobs,
@@ -34,140 +19,52 @@ import {
 } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 
-type Tab = "hotels" | "demos" | "jobs" | "health";
+/**
+ * Platform-wide pages of the admin area: demo requests, the job queue, system
+ * health and the new-hotel dialog. Moved here unchanged from the old
+ * single-page console; the hotel list and per-hotel config live in their own
+ * components.
+ */
 
-export function Admin() {
-  const { data: me } = useMe();
-  const [tab, setTab] = useState<Tab>("hotels");
-  const [creating, setCreating] = useState(false);
-  const overview = useAdminOverview();
-
-  if (me && !me.platformAdmin) {
-    return (
-      <PageBody>
-        <Panel>
-          <EmptyState icon={ShieldAlert} title="Platform admins only" description="This console is for the Mehmaan team." />
-        </Panel>
-      </PageBody>
-    );
-  }
-
-  const totals = overview.data?.totals;
-  const tabs: Array<{ key: Tab; label: string; badge?: number }> = [
-    { key: "hotels", label: "Hotels" },
-    { key: "demos", label: "Demo requests", badge: totals?.newDemoRequests },
-    { key: "jobs", label: "Job queue" },
-    { key: "health", label: "System health" },
-  ];
-
+export function DemosPage() {
   return (
     <PageBody>
-      <PageHeader
-        eyebrow="Platform"
-        title="Admin console"
-        description="Every hotel on Mehmaan, onboarding, demo requests and system health."
-        actions={
-          <Button size="lg" className="bg-brand shadow-lift" onClick={() => setCreating(true)}>
-            <Plus className="size-4" />
-            New hotel
-          </Button>
-        }
-      />
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {totals ? (
-          <>
-            <StatCard label="Hotels" value={totals.hotels} hint={`${totals.activeHotels} active`} icon={Building2} />
-            <StatCard label="Users" value={totals.users} icon={Users} tone="teal" />
-            <StatCard label="Conversations" value={totals.conversations} icon={MessagesSquare} tone="violet" />
-            <StatCard label="New demo requests" value={totals.newDemoRequests} icon={Mail} tone="amber" />
-          </>
-        ) : (
-          Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-32 rounded-2xl" />)
-        )}
-      </div>
-
-      <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-200/60 p-1 sm:w-fit">
-        {tabs.map((option) => (
-          <button
-            key={option.key}
-            onClick={() => setTab(option.key)}
-            className={cn(
-              "flex shrink-0 items-center gap-2 rounded-lg px-4 py-1.5 text-sm font-medium transition",
-              tab === option.key ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900",
-            )}
-          >
-            {option.label}
-            {option.badge ? (
-              <span className="rounded-full bg-amber-400 px-1.5 text-[10px] font-semibold text-amber-950">{option.badge}</span>
-            ) : null}
-          </button>
-        ))}
-      </div>
-
-      {tab === "hotels" ? <Hotels /> : tab === "demos" ? <Demos /> : tab === "jobs" ? <Jobs /> : <Health />}
-
-      <CreateHotel open={creating} onClose={() => setCreating(false)} />
+      <PageHeader eyebrow="Platform" title="Demo requests" description="Requests from the website's demo form." />
+      <Demos />
     </PageBody>
   );
 }
 
-function Hotels() {
-  const { data, isPending } = useAdminOverview();
+export function JobsPage() {
   return (
-    <Panel>
-      {isPending ? (
-        <div className="space-y-2 p-5">
-          {Array.from({ length: 3 }, (_, index) => (
-            <Skeleton key={index} className="h-12" />
-          ))}
-        </div>
-      ) : data?.hotels.length ? (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 text-left text-xs font-medium uppercase tracking-wide text-slate-400">
-                <th className="px-5 py-3">Hotel</th>
-                <th className="px-5 py-3">Channels</th>
-                <th className="px-5 py-3 text-right">Conversations</th>
-                <th className="px-5 py-3 text-right">Team</th>
-                <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3">Created</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data.hotels.map((hotel) => (
-                <tr key={hotel.id} className="hover:bg-slate-50/70">
-                  <td className="px-5 py-3.5">
-                    <p className="font-medium text-slate-900">{hotel.name}</p>
-                    <p className="text-xs text-slate-500">
-                      {hotel.slug}
-                      {hotel.address?.city ? ` · ${hotel.address.city}` : ""}
-                    </p>
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <div className="flex gap-1.5">
-                      <Pill tone={hotel.channel.whatsappEnabled ? "emerald" : "slate"}>WhatsApp</Pill>
-                      <Pill tone={hotel.channel.instagramEnabled ? "rose" : "slate"}>Instagram</Pill>
-                    </div>
-                  </td>
-                  <td className="px-5 py-3.5 text-right tabular-nums">{hotel.conversations}</td>
-                  <td className="px-5 py-3.5 text-right tabular-nums">{hotel.members}</td>
-                  <td className="px-5 py-3.5">
-                    <Pill tone={hotel.status === "active" ? "teal" : "slate"} className="capitalize">
-                      {hotel.status}
-                    </Pill>
-                  </td>
-                  <td className="px-5 py-3.5 text-slate-500">{shortTime(hotel.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <EmptyState icon={Building2} title="No hotels yet" />
-      )}
-    </Panel>
+    <PageBody>
+      <PageHeader eyebrow="Platform" title="Job queue" description="Background jobs: sends, ingestion and emails." />
+      <Jobs />
+    </PageBody>
+  );
+}
+
+export function HealthPage() {
+  return (
+    <PageBody>
+      <PageHeader eyebrow="Platform" title="System health" description="API status and its dependencies." />
+      <Health />
+    </PageBody>
+  );
+}
+
+export function GlobalConfigPage() {
+  return (
+    <PageBody>
+      <PageHeader eyebrow="Platform" title="Global config" />
+      <Panel>
+        <EmptyState
+          icon={SlidersHorizontal}
+          title="Coming soon"
+          description="Platform-wide defaults for models, budgets and new hotels will live here. Until then, configure each hotel from Hotels."
+        />
+      </Panel>
+    </PageBody>
   );
 }
 
@@ -205,7 +102,7 @@ function Demos() {
                   { onError: (error) => toast.error(error.message) },
                 )
               }
-              className="field h-8 w-28 capitalize"
+              className="field h-8 w-28! capitalize"
               aria-label="Request status"
             >
               {DEMO_STATUSES.map((status) => (
@@ -253,7 +150,7 @@ function Jobs() {
       <Panel
         title="Recent jobs"
         action={
-          <select value={status} onChange={(event) => setStatus(event.target.value)} className="field h-8 w-32" aria-label="Filter jobs">
+          <select value={status} onChange={(event) => setStatus(event.target.value)} className="field h-8 w-32!" aria-label="Filter jobs">
             {["all", "pending", "running", "done", "failed"].map((option) => (
               <option key={option} value={option}>
                 {option}
@@ -342,8 +239,9 @@ function Health() {
   );
 }
 
-function CreateHotel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CreateHotel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { createHotel } = useAdminActions();
+  const router = useRouter();
   const empty = { name: "", slug: "", city: "", timezone: "Asia/Kolkata", email: "", ownerName: "", password: "" };
   const [form, setForm] = useState(empty);
   const [slugTouched, setSlugTouched] = useState(false);
@@ -368,10 +266,12 @@ function CreateHotel({ open, onClose }: { open: boolean; onClose: () => void }) 
       {
         onSuccess: (result) => {
           toast.success(result.createdAccount ? "Hotel and owner account created" : "Hotel created");
+          const slug = form.slug;
           setForm(empty);
           setSlugTouched(false);
           setNeedsPassword(false);
           onClose();
+          router.push(`/admin/hotels/${slug}`);
         },
         onError: (error) => {
           if (error instanceof ApiError && error.code === "password_required") {
