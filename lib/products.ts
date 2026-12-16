@@ -59,6 +59,8 @@ export interface ProductSetup {
 export interface ProductPhoto {
   fileId: string;
   url: string;
+  /** The colour it shows, when the owner marked it. */
+  colour?: string | null;
 }
 
 export interface Variant {
@@ -102,6 +104,8 @@ export interface ProductInput {
   price: number;
   offerPrice: number | null;
   photoFileIds: string[];
+  /** Only the photos marked with a colour. */
+  photoColours: Array<{ fileId: string; colour: string }>;
   attributes: Record<string, string>;
   sizeChart: SizeChartRow[];
   active: boolean;

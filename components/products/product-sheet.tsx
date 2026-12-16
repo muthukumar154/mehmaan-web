@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Field, ToggleRow } from "@/components/admin/form";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { mediaSrc } from "@/lib/config";
 import { paiseToRupees, rupeesToPaise } from "@/lib/booking-engine";
 import {
   byColour,
@@ -67,6 +68,15 @@ export function ProductSheet({
         }))
       : [{ key: 0, name: "", sizes: first.sizes.length === 1 ? [...first.sizes] : [] }],
   );
+  // By the colour's key, so a photo follows its colour when that is renamed.
+  const [photoColours, setPhotoColours] = useState<Record<string, number | null>>(() =>
+    Object.fromEntries(
+      (product?.photos ?? []).flatMap((photo) => {
+        const colour = colours.find((item) => item.name && item.name.toLowerCase() === photo.colour?.toLowerCase());
+        return colour ? [[photo.fileId, colour.key]] : [];
+      }),
+    ),
+  );
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [choosingTypes, setChoosingTypes] = useState(false);
 
@@ -122,6 +132,10 @@ export function ProductSheet({
       price: rupeesToPaise(price) ?? 0,
       offerPrice: rupeesToPaise(offer),
       photoFileIds: photos.map((photo) => photo.fileId),
+      photoColours: photos.flatMap(({ fileId }) => {
+        const colour = colours.find((item) => item.key === photoColours[fileId])?.name.trim();
+        return colour ? [{ fileId, colour }] : [];
+      }),
       attributes: Object.fromEntries(Object.entries(attributes).filter(([key, value]) => known.has(key) && value.trim())),
       sizeChart: chart && type.chart ? fromDraft(chart) : [],
       active,
@@ -163,6 +177,9 @@ export function ProductSheet({
             photos={photos}
             max={setup.limits.photos}
             uploading={uploading}
+            colours={colours.filter((colour) => colour.name.trim())}
+            chosen={photoColours}
+            onColour={(fileId, key) => setPhotoColours((now) => ({ ...now, [fileId]: key }))}
             onAdd={(files) => void addPhotos(files)}
             onChange={setPhotos}
           />
@@ -383,16 +400,25 @@ function Photos({
   photos,
   max,
   uploading,
+  colours,
+  chosen,
+  onColour,
   onAdd,
   onChange,
 }: {
   photos: ProductPhoto[];
   max: number;
   uploading: boolean;
+  /** The named colours; with fewer than two there is nothing to choose. */
+  colours: ColourDraft[];
+  /** Colour key by photo. */
+  chosen: Record<string, number | null>;
+  onColour: (fileId: string, key: number | null) => void;
   onAdd: (files: File[]) => void;
   onChange: (photos: ProductPhoto[]) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const several = colours.length > 1;
 
   function move(index: number, by: number) {
     const next = [...photos];
@@ -405,33 +431,57 @@ function Photos({
       <p className="text-sm font-medium text-slate-700">
         Photos <span className="font-normal text-slate-500">(customers get the first one)</span>
       </p>
+      {several && photos.length ? (
+        <p className="text-xs text-slate-500">
+          Choose the colour each photo shows. A customer who asks for that colour gets that photo.
+        </p>
+      ) : null}
       <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         {photos.map((photo, index) => (
-          <li key={photo.fileId} className="relative overflow-hidden rounded-xl ring-1 ring-slate-200">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photo.url} alt={`Photo ${index + 1}`} className="aspect-[3/4] w-full object-cover" />
-            <div className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/60 p-1">
-              <span className="flex gap-1">
-                {index > 0 ? (
-                  <Button size="icon-xs" variant="secondary" aria-label="Move earlier" onClick={() => move(index, -1)}>
-                    <ChevronLeft />
-                  </Button>
-                ) : null}
-                {index < photos.length - 1 ? (
-                  <Button size="icon-xs" variant="secondary" aria-label="Move later" onClick={() => move(index, 1)}>
-                    <ChevronRight />
-                  </Button>
-                ) : null}
-              </span>
-              <Button
-                size="icon-xs"
-                variant="secondary"
-                aria-label="Remove photo"
-                onClick={() => onChange(photos.filter((item) => item.fileId !== photo.fileId))}
-              >
-                <X />
-              </Button>
+          <li key={photo.fileId} className="space-y-1.5">
+            <div className="relative overflow-hidden rounded-xl ring-1 ring-slate-200">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={mediaSrc(photo.url)} alt={`Photo ${index + 1}`} className="aspect-[3/4] w-full object-cover" />
+              <div className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/60 p-1">
+                <span className="flex gap-1">
+                  {index > 0 ? (
+                    <Button size="icon-xs" variant="secondary" aria-label="Move earlier" onClick={() => move(index, -1)}>
+                      <ChevronLeft />
+                    </Button>
+                  ) : null}
+                  {index < photos.length - 1 ? (
+                    <Button size="icon-xs" variant="secondary" aria-label="Move later" onClick={() => move(index, 1)}>
+                      <ChevronRight />
+                    </Button>
+                  ) : null}
+                </span>
+                <Button
+                  size="icon-xs"
+                  variant="secondary"
+                  aria-label="Remove photo"
+                  onClick={() => onChange(photos.filter((item) => item.fileId !== photo.fileId))}
+                >
+                  <X />
+                </Button>
+              </div>
             </div>
+            {several ? (
+              <select
+                className="field px-2! text-xs!"
+                aria-label={`Colour in photo ${index + 1}`}
+                value={colours.find((colour) => colour.key === chosen[photo.fileId])?.key ?? ""}
+                onChange={(event) =>
+                  onColour(photo.fileId, event.target.value === "" ? null : Number(event.target.value))
+                }
+              >
+                <option value="">Not set</option>
+                {colours.map((colour) => (
+                  <option key={colour.key} value={colour.key}>
+                    {colour.name.trim()}
+                  </option>
+                ))}
+              </select>
+            ) : null}
           </li>
         ))}
         {photos.length < max ? (

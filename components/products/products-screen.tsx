@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { mediaSrc } from "@/lib/config";
 import { formatPaise } from "@/lib/booking-engine";
 import {
   byColour,
@@ -213,7 +214,7 @@ function ProductRow({
       {product.photos[0] ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={product.photos[0].url}
+          src={mediaSrc(product.photos[0].url)}
           alt=""
           loading="lazy"
           className="h-24 w-18 shrink-0 rounded-xl object-cover ring-1 ring-slate-200"
