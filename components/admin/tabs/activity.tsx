@@ -29,6 +29,7 @@ const ACTIONS: Record<string, { label: string; tone: "slate" | "indigo" | "amber
   "product.update": { label: "Product updated", tone: "slate" },
   "product.stock": { label: "Stock changed", tone: "indigo" },
   "product.delete": { label: "Product deleted", tone: "rose" },
+  "product.import": { label: "Products imported", tone: "emerald" },
   "product.types": { label: "Product types changed", tone: "violet" },
   "product.size_chart": { label: "Size chart updated", tone: "violet" },
 };

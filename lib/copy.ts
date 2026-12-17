@@ -62,6 +62,7 @@ export const copy = {
       resolved: "Resolved",
     },
     empty: "No conversations here.",
+    back: "All chats",
     pick: "Select a conversation to read it.",
     loadOlder: "Load older messages",
     live: "Live",

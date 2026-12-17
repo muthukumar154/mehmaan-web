@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageIcon, Loader2, Pencil, Plus, Search, Shirt, Tags } from "lucide-react";
+import { FileSpreadsheet, ImageIcon, Images, Loader2, Pencil, Plus, Search, Shirt, Tags } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { toast } from "sonner";
 import { useHotel } from "@/components/shell/hotel-context";
@@ -24,6 +24,8 @@ import {
   type Variant,
 } from "@/lib/products";
 import { cn } from "@/lib/utils";
+import { BulkPhotosSheet } from "./bulk-photos-sheet";
+import { ImportSheet } from "./import-sheet";
 import { ProductSheet } from "./product-sheet";
 import { ProductTypesSheet } from "./product-types-sheet";
 
@@ -34,6 +36,8 @@ export function ProductsScreen() {
   const [filters, setFilters] = useState<Omit<ProductFilters, "q">>({ type: "", stock: "", page: 1 });
   const [editing, setEditing] = useState<Product | "new" | null>(null);
   const [choosingTypes, setChoosingTypes] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [addingPhotos, setAddingPhotos] = useState(false);
   const [countingId, setCountingId] = useState<string | null>(null);
   const q = useDeferredValue(search);
   const { data, isPending, error } = useProducts(shop.slug, { ...filters, q });
@@ -66,6 +70,16 @@ export function ProductsScreen() {
                 <Tags className="size-4" />
                 Product types
               </Button>
+              <Button size="lg" variant="outline" disabled={!setup} onClick={() => setImporting(true)}>
+                <FileSpreadsheet className="size-4" />
+                Import
+              </Button>
+              {data?.shopTotal ? (
+                <Button size="lg" variant="outline" onClick={() => setAddingPhotos(true)}>
+                  <Images className="size-4" />
+                  Add photos
+                </Button>
+              ) : null}
               {add}
             </>
           ) : null
@@ -174,6 +188,18 @@ export function ProductsScreen() {
           onClose={() => setEditing(null)}
         />
       ) : null}
+      {setup && importing ? (
+        <ImportSheet
+          slug={shop.slug}
+          setup={setup}
+          onClose={() => setImporting(false)}
+          onPhotos={() => {
+            setImporting(false);
+            setAddingPhotos(true);
+          }}
+        />
+      ) : null}
+      {addingPhotos ? <BulkPhotosSheet slug={shop.slug} onClose={() => setAddingPhotos(false)} /> : null}
       {setup && choosingTypes ? (
         <ProductTypesSheet slug={shop.slug} setup={setup} onClose={() => setChoosingTypes(false)} />
       ) : null}

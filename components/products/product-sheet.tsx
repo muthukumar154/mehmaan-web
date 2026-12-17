@@ -1,7 +1,7 @@
 "use client";
 
-import { Camera, ChevronLeft, ChevronRight, Loader2, Plus, Trash2, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { Camera, ChevronLeft, ChevronRight, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Field, ToggleRow } from "@/components/admin/form";
 import { Button } from "@/components/ui/button";
@@ -12,13 +12,16 @@ import {
   byColour,
   byGroup,
   fullTypeName,
+  PHOTOS_READ,
   uploadProductPhoto,
   useProductActions,
+  type PhotoDetails,
   type Product,
   type ProductInput,
   type ProductPhoto,
   type ProductSetup,
 } from "@/lib/products";
+import { cn } from "@/lib/utils";
 import { Chip } from "./chip";
 import { ProductTypesSheet } from "./product-types-sheet";
 import { chartOf, fromDraft, SizeChartEditor, toDraft, type ChartDraft } from "./size-chart-editor";
@@ -27,6 +30,8 @@ interface ColourDraft {
   key: number;
   name: string;
   sizes: string[];
+  /** Its name when the form opened, for a colour that was saved. */
+  saved?: string;
 }
 
 const sameSize = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -48,6 +53,10 @@ export function ProductSheet({
   const first = offered[0] ?? setup.types[0];
   const actions = useProductActions(slug);
   const [typeId, setTypeId] = useState(product?.type ?? first.id);
+  /** Picked by the owner, so a photo doesn't change it. */
+  const [typePicked, setTypePicked] = useState(product !== null);
+  /** Filled from a photo and not looked at yet: "name", "description", a detail's key… */
+  const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set());
   const [photos, setPhotos] = useState<ProductPhoto[]>(product?.photos ?? []);
   const [uploading, setUploading] = useState(false);
   const [name, setName] = useState(product?.name ?? "");
@@ -64,6 +73,7 @@ export function ProductSheet({
       ? byColour(product.variants).map((group, index) => ({
           key: -index,
           name: group.colour,
+          saved: group.colour,
           sizes: group.variants.map((variant) => variant.size),
         }))
       : [{ key: 0, name: "", sizes: first.sizes.length === 1 ? [...first.sizes] : [] }],
@@ -77,12 +87,23 @@ export function ProductSheet({
       }),
     ),
   );
+  /** The owner's choice; before that, a product's only colour. */
+  function colourOf(fileId: string): ColourDraft | undefined {
+    const named = colours.filter((colour) => colour.name.trim());
+    const key = photoColours[fileId];
+    return key === undefined ? (named.length === 1 ? named[0] : undefined) : named.find((colour) => colour.key === key);
+  }
+
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [choosingTypes, setChoosingTypes] = useState(false);
 
   const type = offered.find((candidate) => candidate.id === typeId) ?? first;
   const saving = actions.create.isPending || actions.update.isPending || actions.remove.isPending;
   const problem = findProblem();
+  /** Save was tapped with something missing: from then on it is shown in red. */
+  const [tried, setTried] = useState(false);
+  const form = useRef<HTMLDivElement>(null);
+  const missing = (at: string) => (tried && problem?.at === at ? <Missing text={problem.text} /> : undefined);
 
   function changeType(id: string) {
     const next = setup.types.find((candidate) => candidate.id === id);
@@ -93,6 +114,116 @@ export function ProductSheet({
       setColours((now) => now.map((colour) => ({ ...colour, sizes: next.sizes.length === 1 ? [...next.sizes] : [] })));
     }
   }
+
+  function checked(field: string) {
+    setUnchecked((now) => new Set([...now].filter((item) => item !== field)));
+  }
+  const note = (field: string) => (unchecked.has(field) ? <FromPhoto /> : undefined);
+
+  function fillFromPhotos() {
+    // Sizes picked under the first type mean the owner wants that type.
+    const sized = first.sizes.length > 1 && colours.some((colour) => colour.sizes.length);
+    const keepType = typePicked || sized;
+    if (keepType) setTypePicked(true);
+    const photoFileIds = photos.slice(0, PHOTOS_READ).map((photo) => photo.fileId);
+    actions.readPhotos.mutate(
+      { photoFileIds, type: keepType ? type.id : null },
+      {
+        onSuccess: (seen) => apply.current(seen),
+        onError: (error) => toast.error(error.message),
+      },
+    );
+  }
+
+  /** Only fills what is empty: the owner's own words always stay. */
+  function applyDetails(seen: PhotoDetails) {
+    const filled: string[] = [];
+    if (!typePicked && seen.type !== typeId) {
+      changeType(seen.type);
+      filled.push("type");
+    }
+    if (seen.name && !name.trim()) {
+      setName(seen.name);
+      filled.push("name");
+    }
+    if (seen.description && !description.trim()) {
+      setDescription(seen.description);
+      filled.push("description");
+    }
+    const details = Object.entries(seen.attributes).filter(([key]) => !attributes[key]?.trim());
+    setAttributes((now) => ({ ...now, ...Object.fromEntries(details) }));
+    filled.push(...details.map(([key]) => key));
+
+    // A saved product keeps the colours it has.
+    let named = colours;
+    if (!product && colours.length === 1 && !colours[0].name.trim() && seen.photoColours.length) {
+      const names = [...new Map(seen.photoColours.map(({ colour }) => [colour.toLowerCase(), colour])).values()];
+      const next = setup.types.find((option) => option.id === (typePicked ? typeId : seen.type));
+      const sizes = next && next.id !== typeId ? (next.sizes.length === 1 ? [...next.sizes] : []) : colours[0].sizes;
+      named = names.map((colour, index) => ({
+        key: index ? nextKey.current++ : colours[0].key,
+        name: colour,
+        sizes: [...sizes],
+      }));
+      setColours(named);
+      filled.push("colours");
+    }
+    setPhotoColours((now) => {
+      const marks = seen.photoColours.flatMap(({ fileId, colour }) => {
+        const match = named.find((item) => item.name.trim().toLowerCase() === colour.toLowerCase());
+        return match && now[fileId] === undefined ? [[fileId, match.key] as const] : [];
+      });
+      return { ...now, ...Object.fromEntries(marks) };
+    });
+
+    setUnchecked((now) => new Set([...now, ...filled]));
+    if (filled.length) toast.success("Filled from the photo. Please check it, and add the price and sizes.");
+    else toast.info("Everything the photo shows is already filled in.");
+  }
+
+  /** Before a colour is added: photos that show the only colour by default keep it. */
+  function keepPhotoColours() {
+    const marks = photos.flatMap(({ fileId }) => {
+      const colour = colourOf(fileId);
+      return colour ? [[fileId, colour.key] as const] : [];
+    });
+    setPhotoColours((now) => ({ ...now, ...Object.fromEntries(marks) }));
+  }
+
+  /** A colour typed under a photo: one the product has, or a new one. */
+  function nameColour(fileId: string, name: string) {
+    keepPhotoColours();
+    const same = colours.find((colour) => colour.name.trim().toLowerCase() === name.toLowerCase());
+    const unnamed = colours.find((colour) => !colour.name.trim());
+    const key = (same ?? unnamed)?.key ?? nextKey.current++;
+    if (!same && unnamed) {
+      setColours((now) => now.map((colour) => (colour.key === key ? { ...colour, name } : colour)));
+    } else if (!same) {
+      const sizes = type.sizes.length === 1 ? [...type.sizes] : [];
+      setColours((now) => [...now, { key, name, sizes }]);
+      if (!sizes.length) toast.info(`${name} added. Pick its sizes under Colours and sizes.`);
+    }
+    setPhotoColours((now) => ({ ...now, [fileId]: key }));
+  }
+
+  /** A colour that got another name is new to the API: send along the stock it had. */
+  function stockOf(colour: ColourDraft, size: string) {
+    if (colour.saved === undefined || colour.saved.toLowerCase() === colour.name.trim().toLowerCase()) return {};
+    const before = product?.variants.find((item) => item.colour === colour.saved && sameSize(item.size, size));
+    return before ? { inStock: before.inStock, count: before.count } : {};
+  }
+
+  function pickType(id: string) {
+    setTypePicked(true);
+    checked("type");
+    changeType(id);
+  }
+
+  // The owner may keep typing while AI looks: fill in the form as it is then.
+  const apply = useRef(applyDetails);
+  useEffect(() => {
+    apply.current = applyDetails;
+  });
 
   async function addPhotos(files: File[]) {
     const room = setup.limits.photos - photos.length;
@@ -109,21 +240,34 @@ export function ProductSheet({
     setUploading(false);
   }
 
-  function findProblem(): string | null {
+  /** What is missing, and the part of the form where it goes. */
+  function findProblem(): { at: "name" | "price" | "offer" | "sizes"; text: string } | null {
     const full = rupeesToPaise(price);
     const reduced = rupeesToPaise(offer);
-    if (name.trim().length < 2) return "Give the product a name.";
-    if (!full || full < 100) return "Enter the price in rupees.";
-    if (offer.trim() && !reduced) return "Enter the offer price in rupees, or leave it empty.";
-    if (reduced && reduced >= full) return "The offer price must be lower than the price.";
-    if (colours.some((colour) => !colour.sizes.length)) {
-      return colours.length > 1 ? "Pick the sizes of every colour." : "Pick at least one size.";
+    if (name.trim().length < 2) return { at: "name", text: "Give the product a name." };
+    if (!full || full < 100) return { at: "price", text: "Enter the price in rupees." };
+    if (offer.trim() && !reduced) {
+      return { at: "offer", text: "Enter the offer price in rupees, or leave it empty." };
     }
-    if (colours.length > 1 && colours.some((colour) => !colour.name.trim())) return "Name every colour.";
+    if (reduced && reduced >= full) return { at: "offer", text: "The offer price must be lower than the price." };
+    if (colours.some((colour) => !colour.sizes.length)) {
+      return { at: "sizes", text: colours.length > 1 ? "Pick the sizes of every colour." : "Pick at least one size." };
+    }
+    if (colours.length > 1 && colours.some((colour) => !colour.name.trim())) {
+      return { at: "sizes", text: "Name every colour." };
+    }
     return null;
   }
 
   function save() {
+    if (problem) {
+      setTried(true);
+      const part = form.current?.querySelector<HTMLElement>(`[data-part="${problem.at}"]`);
+      part?.scrollIntoView({ block: "center", behavior: "smooth" });
+      // Sizes are tapped, not typed.
+      if (problem.at !== "sizes") part?.querySelector<HTMLElement>("input")?.focus({ preventScroll: true });
+      return;
+    }
     const known = new Set(type.fields.map((field) => field.key));
     const input: ProductInput = {
       type: type.id,
@@ -133,13 +277,15 @@ export function ProductSheet({
       offerPrice: rupeesToPaise(offer),
       photoFileIds: photos.map((photo) => photo.fileId),
       photoColours: photos.flatMap(({ fileId }) => {
-        const colour = colours.find((item) => item.key === photoColours[fileId])?.name.trim();
+        const colour = colourOf(fileId)?.name.trim();
         return colour ? [{ fileId, colour }] : [];
       }),
       attributes: Object.fromEntries(Object.entries(attributes).filter(([key, value]) => known.has(key) && value.trim())),
       sizeChart: chart && type.chart ? fromDraft(chart) : [],
       active,
-      variants: colours.flatMap((colour) => colour.sizes.map((size) => ({ colour: colour.name.trim(), size }))),
+      variants: colours.flatMap((colour) =>
+        colour.sizes.map((size) => ({ colour: colour.name.trim(), size, ...stockOf(colour, size) })),
+      ),
       ...(code.trim() ? { code: code.trim() } : {}),
     };
     const done = {
@@ -172,26 +318,47 @@ export function ProductSheet({
           <SheetDescription>Customers are told only what you enter here.</SheetDescription>
         </SheetHeader>
 
-        <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
+        <div ref={form} className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
           <Photos
             photos={photos}
             max={setup.limits.photos}
             uploading={uploading}
             colours={colours.filter((colour) => colour.name.trim())}
-            chosen={photoColours}
+            colourOf={(fileId) => colourOf(fileId)?.key ?? null}
             onColour={(fileId, key) => setPhotoColours((now) => ({ ...now, [fileId]: key }))}
+            onNewColour={nameColour}
             onAdd={(files) => void addPhotos(files)}
             onChange={setPhotos}
           />
+          {photos.length ? (
+            <div className="-mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={uploading || saving || actions.readPhotos.isPending}
+                onClick={fillFromPhotos}
+              >
+                {actions.readPhotos.isPending ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="size-3.5" />
+                )}
+                {actions.readPhotos.isPending ? "Looking at the photo…" : "Fill from photo"}
+              </Button>
+              <p className="min-w-40 flex-1 text-xs text-slate-500">
+                AI fills the empty fields it can see. Not the price, sizes or fabric.
+              </p>
+            </div>
+          ) : null}
 
           <fieldset className="space-y-3">
-            <legend className="text-sm font-medium text-slate-700">Type</legend>
+            <legend className="text-sm font-medium text-slate-700">Type {note("type")}</legend>
             {byGroup(offered).map((group, _, groups) => (
               <div key={group.label} className="space-y-1.5">
                 {groups.length > 1 ? <p className="text-xs text-slate-500">{group.label}</p> : null}
                 <div className="flex flex-wrap gap-2">
                   {group.types.map((option) => (
-                    <Chip key={option.id} selected={option.id === type.id} onClick={() => changeType(option.id)}>
+                    <Chip key={option.id} selected={option.id === type.id} onClick={() => pickType(option.id)}>
                       {option.label}
                     </Chip>
                   ))}
@@ -206,45 +373,58 @@ export function ProductSheet({
             </p>
           </fieldset>
 
-          <Field label="Name">
-            <input
-              className="field"
-              value={name}
-              maxLength={80}
-              placeholder="e.g. Blue Anarkali kurti"
-              onChange={(event) => setName(event.target.value)}
-            />
-          </Field>
-
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Price (₹)">
+          <div data-part="name">
+            <Field label="Name" hint={missing("name") ?? note("name")}>
               <input
                 className="field"
-                inputMode="decimal"
-                value={price}
-                placeholder="1450"
-                onChange={(event) => setPrice(event.target.value)}
-              />
-            </Field>
-            <Field label="Offer price (₹)" hint="Optional">
-              <input
-                className="field"
-                inputMode="decimal"
-                value={offer}
-                placeholder="1299"
-                onChange={(event) => setOffer(event.target.value)}
+                value={name}
+                maxLength={80}
+                placeholder="e.g. Blue Anarkali kurti"
+                onChange={(event) => {
+                  setName(event.target.value);
+                  checked("name");
+                }}
               />
             </Field>
           </div>
 
-          <fieldset className="space-y-3">
-            <legend className="text-sm font-medium text-slate-700">Colours and sizes</legend>
+          <div className="grid grid-cols-2 gap-4">
+            <div data-part="price">
+              <Field label="Price (₹)" hint={missing("price")}>
+                <input
+                  className="field"
+                  inputMode="decimal"
+                  value={price}
+                  placeholder="e.g. 1450"
+                  onChange={(event) => setPrice(event.target.value)}
+                />
+              </Field>
+            </div>
+            <div data-part="offer">
+              <Field label="Offer price (₹)" hint={missing("offer") ?? "Optional"}>
+                <input
+                  className="field"
+                  inputMode="decimal"
+                  value={offer}
+                  placeholder="e.g. 1299"
+                  onChange={(event) => setOffer(event.target.value)}
+                />
+              </Field>
+            </div>
+          </div>
+
+          <fieldset className="space-y-3" data-part="sizes">
+            <legend className="text-sm font-medium text-slate-700">Colours and sizes {note("colours")}</legend>
+            {missing("sizes")}
             {colours.map((colour) => (
               <ColourEditor
                 key={colour.key}
                 colour={colour}
                 offered={type.sizes}
-                onChange={(next) => setColours((now) => now.map((item) => (item.key === colour.key ? next : item)))}
+                onChange={(next) => {
+                  setColours((now) => now.map((item) => (item.key === colour.key ? next : item)));
+                  if (next.name !== colour.name) checked("colours");
+                }}
                 onRemove={
                   colours.length > 1 ? () => setColours((now) => now.filter((item) => item.key !== colour.key)) : null
                 }
@@ -253,13 +433,12 @@ export function ProductSheet({
             <Button
               size="sm"
               variant="outline"
-              onClick={() =>
+              onClick={() => {
+                keepPhotoColours();
+                const key = nextKey.current++;
                 // Most colours come in the same sizes as the one before.
-                setColours((now) => [
-                  ...now,
-                  { key: nextKey.current++, name: "", sizes: [...(now.at(-1)?.sizes ?? [])] },
-                ])
-              }
+                setColours((now) => [...now, { key, name: "", sizes: [...(now.at(-1)?.sizes ?? [])] }]);
+              }}
             >
               <Plus className="size-3.5" />
               Add another colour
@@ -275,9 +454,12 @@ export function ProductSheet({
             <div className="grid grid-cols-2 gap-4">
               {type.fields.map((field) => {
                 const value = attributes[field.key] ?? "";
-                const change = (next: string) => setAttributes((now) => ({ ...now, [field.key]: next }));
+                const change = (next: string) => {
+                  setAttributes((now) => ({ ...now, [field.key]: next }));
+                  checked(field.key);
+                };
                 return (
-                  <Field key={field.key} label={field.label}>
+                  <Field key={field.key} label={field.label} hint={note(field.key)}>
                     {field.options ? (
                       <select
                         className="field"
@@ -302,12 +484,15 @@ export function ProductSheet({
                 );
               })}
             </div>
-            <Field label="Description" hint="Wash care, lining, what is in the set.">
+            <Field label="Description" hint={note("description") ?? "Wash care, lining, what is in the set."}>
               <textarea
                 className="field min-h-20"
                 maxLength={1000}
                 value={description}
-                onChange={(event) => setDescription(event.target.value)}
+                onChange={(event) => {
+                  setDescription(event.target.value);
+                  checked("description");
+                }}
               />
             </Field>
             <Field
@@ -376,13 +561,13 @@ export function ProductSheet({
         </div>
 
         <div className="flex items-center gap-3 border-t bg-slate-50/60 px-5 py-4">
-          <p className="min-w-0 flex-1 text-xs text-slate-500" role="status">
-            {problem}
+          <p className={cn("min-w-0 flex-1 text-xs", tried ? "font-medium text-rose-700" : "text-slate-500")} role="status">
+            {problem?.text}
           </p>
           <Button variant="ghost" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button onClick={save} disabled={saving || uploading || problem !== null}>
+          <Button onClick={save} disabled={saving || uploading}>
             {saving ? <Loader2 className="size-4 animate-spin" /> : null}
             {product ? "Save" : "Add product"}
           </Button>
@@ -396,29 +581,38 @@ export function ProductSheet({
   );
 }
 
+function Missing({ text }: { text: string }) {
+  return <span className="block text-xs font-medium text-rose-700">{text}</span>;
+}
+
+function FromPhoto() {
+  return <span className="text-xs font-medium text-amber-700">From photo, please check</span>;
+}
+
 function Photos({
   photos,
   max,
   uploading,
   colours,
-  chosen,
+  colourOf,
   onColour,
+  onNewColour,
   onAdd,
   onChange,
 }: {
   photos: ProductPhoto[];
   max: number;
   uploading: boolean;
-  /** The named colours; with fewer than two there is nothing to choose. */
+  /** The named ones. */
   colours: ColourDraft[];
-  /** Colour key by photo. */
-  chosen: Record<string, number | null>;
+  /** Key of the colour a photo shows. */
+  colourOf: (fileId: string) => number | null;
   onColour: (fileId: string, key: number | null) => void;
+  onNewColour: (fileId: string, name: string) => void;
   onAdd: (files: File[]) => void;
   onChange: (photos: ProductPhoto[]) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const several = colours.length > 1;
 
   function move(index: number, by: number) {
     const next = [...photos];
@@ -431,7 +625,7 @@ function Photos({
       <p className="text-sm font-medium text-slate-700">
         Photos <span className="font-normal text-slate-500">(customers get the first one)</span>
       </p>
-      {several && photos.length ? (
+      {photos.length ? (
         <p className="text-xs text-slate-500">
           Choose the colour each photo shows. A customer who asks for that colour gets that photo.
         </p>
@@ -465,23 +659,13 @@ function Photos({
                 </Button>
               </div>
             </div>
-            {several ? (
-              <select
-                className="field px-2! text-xs!"
-                aria-label={`Colour in photo ${index + 1}`}
-                value={colours.find((colour) => colour.key === chosen[photo.fileId])?.key ?? ""}
-                onChange={(event) =>
-                  onColour(photo.fileId, event.target.value === "" ? null : Number(event.target.value))
-                }
-              >
-                <option value="">Not set</option>
-                {colours.map((colour) => (
-                  <option key={colour.key} value={colour.key}>
-                    {colour.name.trim()}
-                  </option>
-                ))}
-              </select>
-            ) : null}
+            <PhotoColour
+              label={`Colour in photo ${index + 1}`}
+              colours={colours}
+              value={colourOf(photo.fileId)}
+              onChange={(key) => onColour(photo.fileId, key)}
+              onNew={(name) => onNewColour(photo.fileId, name)}
+            />
           </li>
         ))}
         {photos.length < max ? (
@@ -512,6 +696,67 @@ function Photos({
         }}
       />
     </section>
+  );
+}
+
+const NEW_COLOUR = "new";
+
+function PhotoColour({
+  label,
+  colours,
+  value,
+  onChange,
+  onNew,
+}: {
+  label: string;
+  colours: ColourDraft[];
+  value: number | null;
+  onChange: (key: number | null) => void;
+  onNew: (name: string) => void;
+}) {
+  const [typing, setTyping] = useState(false);
+  if (typing) {
+    return (
+      <input
+        autoFocus
+        className="field px-2! text-xs!"
+        aria-label={label}
+        maxLength={40}
+        placeholder="e.g. Black"
+        onBlur={(event) => {
+          setTyping(false);
+          const name = event.target.value.trim().replace(/\s+/g, " ");
+          if (name) onNew(name);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== "Escape") return;
+          event.preventDefault();
+          // Escape leaves this field only, not the whole form.
+          event.stopPropagation();
+          if (event.key === "Escape") event.currentTarget.value = "";
+          event.currentTarget.blur();
+        }}
+      />
+    );
+  }
+  return (
+    <select
+      className="field px-2! text-xs!"
+      aria-label={label}
+      value={value ?? ""}
+      onChange={(event) => {
+        if (event.target.value === NEW_COLOUR) setTyping(true);
+        else onChange(event.target.value === "" ? null : Number(event.target.value));
+      }}
+    >
+      <option value="">Not set</option>
+      {colours.map((colour) => (
+        <option key={colour.key} value={colour.key}>
+          {colour.name.trim()}
+        </option>
+      ))}
+      <option value={NEW_COLOUR}>Add a colour…</option>
+    </select>
   );
 }
 
