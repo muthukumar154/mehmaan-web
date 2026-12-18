@@ -245,6 +245,9 @@ function SourceCard({ source, onOpen }: { source: KbSource; onOpen: () => void }
             {source.file.kind === "markdown" ? "text" : source.file.kind}
           </span>
         ) : null}
+        {source.file && source.textEdited ? (
+          <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium uppercase text-amber-700">edited</span>
+        ) : null}
       </p>
       {source.status === "failed" && source.failureReason ? (
         <p className="mt-2 line-clamp-2 text-xs text-rose-600">{source.failureReason}</p>
@@ -416,7 +419,7 @@ function SourceEditor({
           <SheetTitle className="text-lg">{isNew ? (starter?.title ?? "Add knowledge") : editable ? "Edit knowledge" : "Knowledge"}</SheetTitle>
           <SheetDescription>
             {source?.file
-              ? "An uploaded document. Replace the file to change what the assistant knows."
+              ? "An uploaded document. Edit its text or replace the file to change what the assistant knows."
               : words.editorHint}
           </SheetDescription>
           {isNew && editable && !starter ? (
@@ -810,8 +813,15 @@ function DocumentView({
 }) {
   const { retire } = useSourceActions(slug);
   const [replacing, setReplacing] = useState(false);
+  const [editingText, setEditingText] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const file = source.file;
+  // Text exists to edit once the document has been read.
+  const textReady = source.bodySource !== "pending" && Boolean(source.body) && source.status !== "processing";
+
+  if (editingText) {
+    return <DocumentTextForm slug={slug} source={source} onCancel={() => setEditingText(false)} onClose={onClose} />;
+  }
 
   if (replacing) {
     return (
@@ -844,6 +854,12 @@ function DocumentView({
                 .filter(Boolean)
                 .join(" · ")}
             </p>
+            {source.textEdited ? (
+              <p className="mt-0.5 flex items-center gap-1 text-xs text-amber-700">
+                <PenLine className="size-3" />
+                Edited since upload. The download is the original file.
+              </p>
+            ) : null}
           </div>
           <Button
             variant="outline"
@@ -896,6 +912,12 @@ function DocumentView({
             <Button variant="outline" onClick={onClose}>
               Close
             </Button>
+            {textReady ? (
+              <Button variant="outline" onClick={() => setEditingText(true)}>
+                <PenLine className="size-4" />
+                Edit text
+              </Button>
+            ) : null}
             <Button onClick={() => setReplacing(true)}>
               <FileUp className="size-4" />
               Replace file
@@ -903,6 +925,78 @@ function DocumentView({
           </div>
         </div>
       ) : null}
+    </>
+  );
+}
+
+/** Corrects the text read from an uploaded document. The file itself is kept. */
+function DocumentTextForm({
+  slug,
+  source,
+  onCancel,
+  onClose,
+}: {
+  slug: string;
+  source: KbSourceDetail;
+  onCancel: () => void;
+  onClose: () => void;
+}) {
+  const { editText } = useSourceActions(slug);
+  const words = useWording();
+  const [title, setTitle] = useState(source.title);
+  const [type, setType] = useState<SourceType>(source.type);
+  const [body, setBody] = useState(source.body);
+  const valid = title.trim().length >= 3 && body.trim().length >= 20;
+
+  function submit() {
+    editText.mutate(
+      { key: source.externalKey, type, title: title.trim(), body: body.trim() },
+      {
+        onSuccess: (result) => {
+          savedToast(result);
+          onClose();
+        },
+        onError: (error) => toast.error(error.message),
+      },
+    );
+  }
+
+  return (
+    <>
+      <div className="flex-1 space-y-5 overflow-y-auto p-6">
+        <p className="rounded-xl bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-800">
+          The assistant will answer from the text below. The original file stays downloadable. Replacing the file later
+          reads the new file and drops these edits.
+        </p>
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium text-slate-700">Title</span>
+          <input
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder={words.titlePlaceholder}
+            className="field"
+          />
+        </label>
+        <CategoryPicker value={type} onChange={setType} disabled={false} />
+        <label className="block space-y-1.5">
+          <span className="flex items-center justify-between text-sm font-medium text-slate-700">
+            Text
+            <span className="text-xs font-normal text-slate-400">{body.length.toLocaleString()} characters</span>
+          </span>
+          <textarea value={body} onChange={(event) => setBody(event.target.value)} rows={18} className="field" />
+        </label>
+      </div>
+      <div className="flex items-center gap-2 border-t bg-slate-50/80 px-6 py-4">
+        <div className="ml-auto flex gap-2">
+          <Button variant="outline" onClick={onCancel} disabled={editText.isPending}>
+            Cancel
+          </Button>
+          <Button disabled={!valid || editText.isPending} onClick={submit}>
+            {editText.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+            Save new version
+          </Button>
+        </div>
+      </div>
     </>
   );
 }

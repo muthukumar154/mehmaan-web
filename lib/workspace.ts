@@ -121,6 +121,8 @@ export interface KbSource {
   embeddingProvider: string | null;
   /** Set for uploaded documents. */
   file: KbSourceFile | null;
+  /** An uploaded document whose text staff have corrected. */
+  textEdited?: boolean;
   updatedAt: string;
 }
 
@@ -251,7 +253,7 @@ export interface Job {
 
 /* ── Helpers ────────────────────────────────────────────────────────── */
 
-function send<T>(method: "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
+function send<T>(method: "PATCH" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
   return api<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
 }
 
@@ -426,6 +428,12 @@ export function useSourceActions(slug: string) {
           headers: { "content-type": documentContentType(input.file) },
         });
       },
+      onSettled: refresh,
+    }),
+    /** Corrects the text read from an uploaded document; the file is kept. */
+    editText: useMutation({
+      mutationFn: ({ key, ...input }: { key: string; type: SourceType; title: string; body: string }) =>
+        send<KbQueued>("PUT", `/api/hotels/${slug}/kb/sources/${encodeURIComponent(key)}/text`, input),
       onSettled: refresh,
     }),
     retry: useMutation({
