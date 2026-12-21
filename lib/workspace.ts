@@ -583,8 +583,12 @@ export function useWelcomeMediaActions(slug: string) {
   };
 }
 
-export function useChannels(slug: string) {
-  return useQuery({ queryKey: k.channels(slug), queryFn: () => api<ChannelStatus>(`/api/hotels/${slug}/channels`) });
+export function useChannels(slug: string, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: k.channels(slug),
+    queryFn: () => api<ChannelStatus>(`/api/hotels/${slug}/channels`),
+  });
 }
 
 export function useMembers(slug: string) {

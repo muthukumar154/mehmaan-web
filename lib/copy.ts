@@ -85,6 +85,8 @@ export const copy = {
     turnOnHint: "The assistant answers this customer's next message.",
     needsAnswer: "Needs your answer",
     ownerQuestion: "The assistant couldn't answer this and told the customer you will:",
+    looksAutomated:
+      "Paused: these messages look like another business's automatic replies. If this is a real customer, reply below or let the assistant answer again.",
     ownerQuestionHint: "Reply below, then turn the assistant on. Add the answer to Shop info so it knows next time.",
     windowLeft: (time: string) => `Reply window: ${time} left`,
     windowClosed: "24-hour window closed",

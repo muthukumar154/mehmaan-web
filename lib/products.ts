@@ -248,8 +248,8 @@ export function useProductActions(slug: string) {
     /** Called once per batch; `refresh` when all are done. */
     importBatch: (input: { items: ImportItem[]; existing: "skip" | "update"; active: boolean }) =>
       send<{ results: ImportResult[] }>("POST", "/import", input),
-    addPhotos: (id: string, photoFileIds: string[]) =>
-      send<{ code: string; added: number }>("POST", `/${id}/photos`, { photoFileIds }),
+    addPhotos: (id: string, photoFileIds: string[], photoColours: Array<{ fileId: string; colour: string }> = []) =>
+      send<{ code: string; added: number }>("POST", `/${id}/photos`, { photoFileIds, photoColours }),
     create: useMutation({
       mutationFn: (input: ProductInput) => send<Product>("POST", "", input),
       onSuccess: refresh,
@@ -332,5 +332,87 @@ export async function uploadProductPhoto(slug: string, file: File): Promise<Prod
       // Headers are ASCII only.
       "x-filename": `${file.name.replace(/\.[^.]+$/, "").replace(/[^\w.-]+/g, "-").slice(0, 80) || "photo"}.jpg`,
     },
+  });
+}
+
+// ── Instagram ──────────────────────────────────────────────────────────
+
+export interface InstagramPostSummary {
+  id: string;
+  caption: string | null;
+  mediaType: string;
+  isReel: boolean;
+  /** Meta's link, for the grid only: it expires. */
+  thumbnailUrl: string | null;
+  permalink: string | null;
+  postedAt: string | null;
+  photoCount: number;
+  linked: { productId: string; code: string; name: string } | null;
+}
+
+/** One post, read and with its photos copied. Nothing is saved yet. */
+export interface InstagramDraft {
+  mediaId: string;
+  permalink: string | null;
+  mediaType: string;
+  caption: string | null;
+  photos: Array<{ fileId: string; url: string; colour: string | null }>;
+  cells: Partial<Record<"code" | "name" | "type" | "price" | "offerPrice" | "colour" | "size" | "description", string>>;
+  details: Record<string, string>;
+  match: { productId: string; code: string; name: string; linked: boolean } | null;
+  ai: "used" | "limit" | "failed" | "off";
+  notes: string[];
+}
+
+export interface InstagramPostLink {
+  mediaId: string;
+  permalink: string | null;
+  mediaType: string;
+  photoFileIds: string[];
+  photoColours: Array<{ fileId: string; colour: string }>;
+}
+
+export interface InstagramSaveResult {
+  mediaId: string;
+  status: "created" | "linked" | "failed" | "skipped";
+  code?: string;
+  productId?: string;
+  reason?: string;
+}
+
+/** Posts in one save; mirrors POST_SAVE_LIMIT in the API. */
+export const INSTAGRAM_BATCH = 50;
+
+export function useInstagramActions(slug: string) {
+  const client = useQueryClient();
+  const base = `/api/hotels/${slug}/products/instagram`;
+  const send = <T>(method: string, path: string, body?: unknown) =>
+    api<T>(`${base}${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+  return {
+    posts: (after: string | null) =>
+      api<{ posts: InstagramPostSummary[]; next: string | null }>(
+        `${base}/posts${after ? `?after=${encodeURIComponent(after)}` : ""}`,
+      ),
+    read: (mediaId: string, useAi: boolean) => send<InstagramDraft>("POST", `/posts/${mediaId}/read`, { useAi }),
+    save: (input: {
+      create: Array<{ item: ImportItem & { isNew: true }; post: InstagramPostLink }>;
+      link: Array<{ productId: string; post: InstagramPostLink }>;
+    }) => send<{ results: InstagramSaveResult[] }>("POST", "/save", input),
+    unlink: useMutation({
+      mutationFn: (mediaId: string) => send<{ ok: boolean }>("DELETE", `/posts/${mediaId}/link`),
+      onSuccess: () => client.invalidateQueries({ queryKey: ["products", slug, "instagram"] }),
+    }),
+  };
+}
+
+/** The Instagram posts that show this product. */
+export function useLinkedPosts(slug: string, productId: string | null) {
+  return useQuery({
+    enabled: Boolean(productId),
+    queryKey: ["products", slug, "instagram", productId],
+    queryFn: () =>
+      api<Array<{ mediaId: string; permalink: string | null; mediaType: string }>>(
+        `/api/hotels/${slug}/products/instagram/linked/${productId}`,
+      ),
   });
 }

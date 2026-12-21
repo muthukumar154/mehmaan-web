@@ -5,6 +5,8 @@ export interface CodedProduct {
   code: string;
   name: string;
   photos: number;
+  /** Its colours, so a photo can be marked with one. Older APIs leave it out. */
+  colours?: string[];
 }
 
 export const codeKey = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
