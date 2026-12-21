@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
+import type { CodedProduct } from "./photo-names";
 
 /** A shop's catalogue. Mirrors mehmaan-api `src/retail/products`. Money is in paise. */
 
@@ -63,6 +64,18 @@ export interface ProductPhoto {
   colour?: string | null;
 }
 
+/** What AI saw in the photos. Suggestions: nothing is saved. */
+export interface PhotoDetails {
+  type: string;
+  name: string | null;
+  description: string | null;
+  attributes: Record<string, string>;
+  photoColours: Array<{ fileId: string; colour: string }>;
+}
+
+/** Most photos AI looks at; mirrors MAX_PHOTOS in the API. */
+export const PHOTOS_READ = 4;
+
 export interface Variant {
   id: string;
   colour: string;
@@ -110,8 +123,44 @@ export interface ProductInput {
   sizeChart: SizeChartRow[];
   active: boolean;
   /** Without stock: the server keeps what staff set meanwhile. */
-  variants: Array<{ colour: string; size: string }>;
+  /** Without stock, a size keeps what it has and a new size is in stock. */
+  variants: Array<{ colour: string; size: string; inStock?: boolean; count?: number | null }>;
 }
+
+/** One row of a shop's own list. `cells` by field, `details` by detail key. */
+export interface ImportRow {
+  row: number;
+  cells: Record<string, string>;
+  details: Record<string, string>;
+}
+
+/** Null means "keep what the shop has". */
+export interface ImportItem {
+  isNew: boolean;
+  code: string;
+  type: string;
+  name: string | null;
+  description: string | null;
+  price: number | null;
+  offerPrice: number | null;
+  attributes: Record<string, string>;
+  variants: Array<{ colour: string; size: string; inStock?: boolean; count?: number | null }>;
+}
+
+export interface ImportPlan {
+  products: Array<ImportItem & { rows: number[]; notes: string[] }>;
+  errors: Array<{ rows: number[]; name: string; reason: string }>;
+  unknownTypes: string[];
+}
+
+export interface ImportResult {
+  code: string;
+  status: "created" | "updated" | "skipped" | "failed";
+  reason?: string;
+}
+
+/** Products in one request; mirrors IMPORT_LIMITS.batch in the API. */
+export const IMPORT_BATCH = 50;
 
 export interface ProductFilters {
   q: string;
@@ -150,6 +199,7 @@ const keys = {
   all: (slug: string) => ["products", slug] as const,
   list: (slug: string, filters: ProductFilters) => ["products", slug, "list", filters] as const,
   setup: (slug: string) => ["products", slug, "setup"] as const,
+  codes: (slug: string) => ["products", slug, "codes"] as const,
 };
 
 export function useProducts(slug: string, filters: ProductFilters, enabled = true) {
@@ -174,6 +224,13 @@ export function useProductSetup(slug: string) {
   });
 }
 
+export function useProductCodes(slug: string) {
+  return useQuery({
+    queryKey: keys.codes(slug),
+    queryFn: () => api<CodedProduct[]>(`/api/hotels/${slug}/products/codes`),
+  });
+}
+
 export function useProductActions(slug: string) {
   const client = useQueryClient();
   const base = `/api/hotels/${slug}/products`;
@@ -183,6 +240,16 @@ export function useProductActions(slug: string) {
   const saveSetup = (setup: ProductSetup) => client.setQueryData(keys.setup(slug), setup);
 
   return {
+    refresh,
+    checkImport: useMutation({
+      mutationFn: (input: { rows: ImportRow[]; defaultType: string | null; typeNames: Record<string, string> }) =>
+        send<ImportPlan>("POST", "/import/check", input),
+    }),
+    /** Called once per batch; `refresh` when all are done. */
+    importBatch: (input: { items: ImportItem[]; existing: "skip" | "update"; active: boolean }) =>
+      send<{ results: ImportResult[] }>("POST", "/import", input),
+    addPhotos: (id: string, photoFileIds: string[]) =>
+      send<{ code: string; added: number }>("POST", `/${id}/photos`, { photoFileIds }),
     create: useMutation({
       mutationFn: (input: ProductInput) => send<Product>("POST", "", input),
       onSuccess: refresh,
@@ -206,6 +273,10 @@ export function useProductActions(slug: string) {
       mutationFn: ({ type, rows }: { type: string; rows: SizeChartRow[] }) =>
         send<ProductSetup>("PUT", `/size-charts/${type}`, { rows }),
       onSuccess: saveSetup,
+    }),
+    readPhotos: useMutation({
+      mutationFn: (input: { photoFileIds: string[]; type: string | null }) =>
+        send<PhotoDetails>("POST", "/photo-details", input),
     }),
     switchType: useMutation({
       mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>

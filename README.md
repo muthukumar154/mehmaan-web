@@ -39,13 +39,16 @@ the shop app's lists shops only (`AdminScope` in `components/admin/scope.tsx`).
 There a platform admin can also add a shop's products, size charts and shop info.
 The API must list
 both origins: `CORS_ORIGIN=http://localhost:3001,http://localhost:3003`. The
-Dockerfile builds the hotel app only.
+Dockerfile builds the hotel app by default and the shop app with
+`--target retail`.
 
 Shop screens: **Products** (owners add and edit and choose the product types,
 staff change stock), **Size
 charts**, and **Shop info**, which is the knowledge base in shop words
 (`components/knowledge/wording.ts`). Product photos are shrunk in the browser
-before upload (`lib/products.ts`).
+before upload (`lib/products.ts`). **Import** reads the shop's Excel or CSV
+file in the browser (`lib/spreadsheet.ts`), and **Add photos** finds the product
+of each photo by the code in its file name (`lib/photo-names.ts`).
 
 ## Routes
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { MessagesSquare } from "lucide-react";
+import { ChevronLeft, MessagesSquare } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { useHotel } from "@/components/shell/hotel-context";
 import { copy } from "@/lib/copy";
@@ -24,7 +24,13 @@ export function Inbox() {
 
   return (
     <div className="flex h-full">
-      <section className="flex w-[360px] shrink-0 flex-col border-r bg-white">
+      {/* A phone has room for the list or the chat, not both. */}
+      <section
+        className={cn(
+          "w-full shrink-0 flex-col border-r bg-white lg:flex lg:w-[360px]",
+          selectedId ? "hidden" : "flex",
+        )}
+      >
         <div className="flex items-center justify-between px-4 pt-4">
           <h1 className="text-lg font-semibold text-[#1E1B4B]">
             {copy.shell.inbox}
@@ -57,9 +63,26 @@ export function Inbox() {
         </div>
       </section>
 
-      <section className="min-w-0 flex-1">
+      <section className={cn("min-w-0 flex-1 flex-col lg:flex", selectedId ? "flex" : "hidden")}>
         {selectedId ? (
-          <ConversationView key={`${hotel.slug}:${selectedId}`} slug={hotel.slug} id={selectedId} userId={me.user.id} />
+          <>
+            <button
+              type="button"
+              className="flex items-center gap-1 border-b bg-white px-3 py-2.5 text-sm font-medium text-indigo-700 lg:hidden"
+              onClick={() => setSelectedId(null)}
+            >
+              <ChevronLeft className="size-4" />
+              {copy.inbox.back}
+            </button>
+            <div className="min-h-0 flex-1">
+              <ConversationView
+                key={`${hotel.slug}:${selectedId}`}
+                slug={hotel.slug}
+                id={selectedId}
+                userId={me.user.id}
+              />
+            </div>
+          </>
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
             <MessagesSquare className="size-10 text-slate-300" />
