@@ -556,7 +556,7 @@ function Choice({
   );
 }
 
-function TypeSelect({
+export function TypeSelect({
   groups,
   value,
   label,

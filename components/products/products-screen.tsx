@@ -1,15 +1,17 @@
 "use client";
 
-import { FileSpreadsheet, ImageIcon, Images, Loader2, Pencil, Plus, Search, Shirt, Tags } from "lucide-react";
+import { Camera, FileSpreadsheet, ImageIcon, Images, Loader2, Pencil, Plus, Search, Shirt, Sparkles, Tags } from "lucide-react";
+import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 import { toast } from "sonner";
 import { useHotel } from "@/components/shell/hotel-context";
 import { canManage, EmptyState, PageBody, PageHeader, Panel, Pill } from "@/components/shell/page";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { mediaSrc } from "@/lib/config";
+import { useChannels } from "@/lib/workspace";
 import { formatPaise } from "@/lib/booking-engine";
 import {
   byColour,
@@ -25,7 +27,9 @@ import {
 } from "@/lib/products";
 import { cn } from "@/lib/utils";
 import { BulkPhotosSheet } from "./bulk-photos-sheet";
+import { FillDetailsSheet } from "./fill-details-sheet";
 import { ImportSheet } from "./import-sheet";
+import { InstagramImportSheet } from "./instagram-import-sheet";
 import { ProductSheet } from "./product-sheet";
 import { ProductTypesSheet } from "./product-types-sheet";
 
@@ -38,10 +42,14 @@ export function ProductsScreen() {
   const [choosingTypes, setChoosingTypes] = useState(false);
   const [importing, setImporting] = useState(false);
   const [addingPhotos, setAddingPhotos] = useState(false);
+  const [fromInstagram, setFromInstagram] = useState(false);
+  const [filling, setFilling] = useState(false);
   const [countingId, setCountingId] = useState<string | null>(null);
   const q = useDeferredValue(search);
   const { data, isPending, error } = useProducts(shop.slug, { ...filters, q });
   const setup = useProductSetup(shop.slug).data;
+  const channels = useChannels(shop.slug, owner).data;
+  const instagramReady = Boolean(channels?.instagram.enabled && channels.instagram.credentials);
 
   const products = data?.products ?? [];
   const filtered = Boolean(q.trim() || filters.type || filters.stock);
@@ -74,6 +82,27 @@ export function ProductsScreen() {
                 <FileSpreadsheet className="size-4" />
                 Import
               </Button>
+              {instagramReady ? (
+                <Button size="lg" variant="outline" disabled={!setup} onClick={() => setFromInstagram(true)}>
+                  <Camera className="size-4" />
+                  From Instagram
+                </Button>
+              ) : channels ? (
+                <Link
+                  href="/channels"
+                  title="Connect Instagram to import your posts"
+                  className={buttonVariants({ size: "lg", variant: "outline" })}
+                >
+                  <Camera className="size-4" />
+                  Connect Instagram
+                </Link>
+              ) : null}
+              {products.some((product) => product.photos.length) ? (
+                <Button size="lg" variant="outline" disabled={!setup} onClick={() => setFilling(true)}>
+                  <Sparkles className="size-4" />
+                  Fill details
+                </Button>
+              ) : null}
               {data?.shopTotal ? (
                 <Button size="lg" variant="outline" onClick={() => setAddingPhotos(true)}>
                   <Images className="size-4" />
@@ -198,6 +227,12 @@ export function ProductsScreen() {
             setAddingPhotos(true);
           }}
         />
+      ) : null}
+      {setup && filling ? (
+        <FillDetailsSheet slug={shop.slug} setup={setup} products={products} onClose={() => setFilling(false)} />
+      ) : null}
+      {setup && fromInstagram ? (
+        <InstagramImportSheet slug={shop.slug} setup={setup} onClose={() => setFromInstagram(false)} />
       ) : null}
       {addingPhotos ? <BulkPhotosSheet slug={shop.slug} onClose={() => setAddingPhotos(false)} /> : null}
       {setup && choosingTypes ? (

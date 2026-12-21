@@ -15,6 +15,8 @@ interface Picked {
   order: number;
   /** Uploaded but not added to the product yet: kept for another try. */
   fileId?: string;
+  /** One of the product's colours, shown with this photo. */
+  colour?: string;
   state: "waiting" | "done" | "failed";
   reason?: string;
 }
@@ -68,11 +70,11 @@ export function BulkPhotosSheet({ slug, onClose }: { slug: string; onClose: () =
 
   /** One product: upload its photos in order, then add those that arrived. */
   async function addTo(product: CodedProduct, photos: Picked[]) {
-    const arrived: Array<{ key: number; fileId: string }> = [];
+    const arrived: Array<{ key: number; fileId: string; colour?: string }> = [];
     for (const photo of photos) {
       try {
         const fileId = photo.fileId ?? (await uploadProductPhoto(slug, photo.file)).fileId;
-        arrived.push({ key: photo.key, fileId });
+        arrived.push({ key: photo.key, fileId, colour: photo.colour });
         change(photo.key, { fileId });
       } catch (error) {
         change(photo.key, { state: "failed", reason: (error as Error).message });
@@ -85,6 +87,7 @@ export function BulkPhotosSheet({ slug, onClose }: { slug: string; onClose: () =
       await addPhotos(
         product.id,
         arrived.map(({ fileId }) => fileId),
+        arrived.flatMap(({ fileId, colour }) => (colour ? [{ fileId, colour }] : [])),
       );
       for (const { key } of arrived) change(key, { state: "done", reason: undefined });
     } catch (error) {
@@ -207,6 +210,22 @@ export function BulkPhotosSheet({ slug, onClose }: { slug: string; onClose: () =
                           }`}
                         >
                           <span className="truncate">{photo.file.name}</span>
+                          {product.colours?.length ? (
+                            <select
+                              className="max-w-28 rounded border-0 bg-white/70 px-1 py-0 text-xs"
+                              aria-label={`Colour in ${photo.file.name}`}
+                              disabled={busy}
+                              value={photo.colour ?? ""}
+                              onChange={(event) => change(photo.key, { colour: event.target.value || undefined })}
+                            >
+                              <option value="">Colour?</option>
+                              {product.colours.map((colour) => (
+                                <option key={colour} value={colour}>
+                                  {colour}
+                                </option>
+                              ))}
+                            </select>
+                          ) : null}
                           <button
                             type="button"
                             disabled={busy}
@@ -220,6 +239,12 @@ export function BulkPhotosSheet({ slug, onClose }: { slug: string; onClose: () =
                     </ul>
                     {photos.find((photo) => photo.reason) ? (
                       <p className="text-xs text-rose-800">{photos.find((photo) => photo.reason)?.reason}</p>
+                    ) : null}
+                    {product.colours && product.colours.length > 1 ? (
+                      <p className="text-xs text-slate-500">
+                        Pick the colour each photo shows, so customers asking for one colour see the right photo. A new
+                        colour is added in the product.
+                      </p>
                     ) : null}
                     {extra.length ? (
                       <p className="text-xs text-amber-700">

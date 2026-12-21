@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, ChevronLeft, ChevronRight, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, ExternalLink, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Field, ToggleRow } from "@/components/admin/form";
@@ -20,6 +20,8 @@ import {
   type ProductInput,
   type ProductPhoto,
   type ProductSetup,
+  useInstagramActions,
+  useLinkedPosts,
 } from "@/lib/products";
 import { cn } from "@/lib/utils";
 import { Chip } from "./chip";
@@ -540,6 +542,8 @@ export function ProductSheet({
             ) : null}
           </div>
 
+          {product ? <LinkedPosts slug={slug} productId={product.id} /> : null}
+
           {product ? (
             confirmDelete ? (
               <div className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 bg-rose-50/50 p-4">
@@ -578,6 +582,46 @@ export function ProductSheet({
         ) : null}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** Customers who share or comment on these posts are answered about this product. */
+function LinkedPosts({ slug, productId }: { slug: string; productId: string }) {
+  const posts = useLinkedPosts(slug, productId).data ?? [];
+  const { unlink } = useInstagramActions(slug);
+  if (!posts.length) return null;
+  return (
+    <section className="space-y-2">
+      <h3 className="text-sm font-medium text-slate-700">Instagram posts</h3>
+      <p className="text-xs text-slate-500">Customers who share these posts or comment on them get this product&apos;s details.</p>
+      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
+        {posts.map((post, index) => (
+          <li key={post.mediaId} className="flex items-center gap-3 px-4 py-2.5">
+            <span className="flex-1 text-slate-700">
+              {post.mediaType === "VIDEO" ? "Reel" : "Post"} {index + 1}
+            </span>
+            {post.permalink ? (
+              <a
+                href={post.permalink}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs text-indigo-700 hover:underline"
+              >
+                Open <ExternalLink className="size-3" />
+              </a>
+            ) : null}
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={unlink.isPending}
+              onClick={() => unlink.mutate(post.mediaId, { onError: (error) => toast.error(error.message) })}
+            >
+              Unlink
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
