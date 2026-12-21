@@ -43,7 +43,7 @@ export function FillDetailsSheet({
     .filter(({ missing }) => missing.length);
 
   const [step, setStep] = useState<Step>("choose");
-  const [selected, setSelected] = useState<string[]>(candidates.map(({ product }) => product.id));
+  const [selected, setSelected] = useState<string[]>([]);
   const [done, setDone] = useState(0);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [stopped, setStopped] = useState<string | null>(null);
@@ -115,9 +115,18 @@ export function FillDetailsSheet({
           {step === "choose" ? (
             candidates.length ? (
               <>
-                <p className="text-sm text-slate-600">
-                  Products on this page with photos and empty details. Each one uses one of today&apos;s 100 photo reads.
-                </p>
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-sm text-slate-600">
+                    Products on this page with photos and empty details. Each one uses one of today&apos;s 100 photo reads.
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSelected(selected.length ? [] : candidates.map(({ product }) => product.id))}
+                  >
+                    {selected.length ? "Clear" : "Tick all"}
+                  </Button>
+                </div>
                 <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
                   {candidates.map(({ product, missing }) => (
                     <li key={product.id}>
