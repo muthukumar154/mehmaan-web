@@ -5,6 +5,7 @@ import { EmptyState, Panel, Pill } from "@/components/shell/page";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useHotelActivity } from "@/lib/admin";
 import { shortTime } from "@/lib/format";
+import { useBusinessWords } from "../scope";
 
 /** Human labels for audit actions; unknown actions are shown as recorded. */
 const ACTIONS: Record<string, { label: string; tone: "slate" | "indigo" | "amber" | "rose" | "emerald" | "violet" }> = {
@@ -18,16 +19,26 @@ const ACTIONS: Record<string, { label: string; tone: "slate" | "indigo" | "amber
   "secret.clear": { label: "Credential cleared", tone: "amber" },
   "secret.reveal": { label: "Credential revealed", tone: "rose" },
   "secret.reveal_denied": { label: "Reveal denied", tone: "rose" },
+  "meta_app.set": { label: "Meta app set", tone: "indigo" },
+  "meta_app.clear": { label: "Meta app removed", tone: "amber" },
   "member.add": { label: "Member added", tone: "emerald" },
   "member.remove": { label: "Member removed", tone: "amber" },
   "conversation.assign": { label: "Conversation assigned", tone: "slate" },
+  "conversation.resume": { label: "Assistant turned on", tone: "emerald" },
+  "product.create": { label: "Product added", tone: "emerald" },
+  "product.update": { label: "Product updated", tone: "slate" },
+  "product.stock": { label: "Stock changed", tone: "indigo" },
+  "product.delete": { label: "Product deleted", tone: "rose" },
+  "product.types": { label: "Product types changed", tone: "violet" },
+  "product.size_chart": { label: "Size chart updated", tone: "violet" },
 };
 
 export function ActivityTab({ slug }: { slug: string }) {
   const { data, isPending } = useHotelActivity(slug);
+  const words = useBusinessWords();
 
   return (
-    <Panel title="Activity" description="Configuration changes and credential reveals for this hotel, newest first.">
+    <Panel title="Activity" description={`Configuration changes and credential reveals for this ${words.one}, newest first.`}>
       {isPending ? (
         <div className="space-y-2 p-5">
           {Array.from({ length: 5 }, (_, index) => (
@@ -63,7 +74,7 @@ export function ActivityTab({ slug }: { slug: string }) {
           </table>
         </div>
       ) : (
-        <EmptyState icon={History} title="No activity yet" description="Changes made here and by the hotel's owners appear in this log." />
+        <EmptyState icon={History} title="No activity yet" description={`Changes made here and by the ${words.one}'s owners appear in this log.`} />
       )}
     </Panel>
   );

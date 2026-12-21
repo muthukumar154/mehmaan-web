@@ -3,11 +3,14 @@
 import { BellRing, CalendarClock, Loader2, Pencil, Plus, Square, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useHotel } from "@/components/shell/hotel-context";
 import { Pill } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { industryOf } from "@/lib/industry";
 import { useNoticeActions, useNotices, type KbNotice, type NoticeState } from "@/lib/workspace";
+import { WORDING } from "./wording";
 
 /**
  * Hotel notices: short, time-limited facts ("pool closed until Friday") that
@@ -48,6 +51,7 @@ function windowLabel(notice: KbNotice): string {
 }
 
 export function NoticesPanel({ slug, editable }: { slug: string; editable: boolean }) {
+  const words = WORDING[industryOf(useHotel().hotel)].notices;
   const { data, isPending } = useNotices(slug);
   const [editing, setEditing] = useState<KbNotice | "new" | null>(null);
   const notices = data?.notices ?? [];
@@ -66,8 +70,7 @@ export function NoticesPanel({ slug, editable }: { slug: string; editable: boole
         <div className="min-w-0 flex-1">
           <p className="font-medium text-slate-900">Notices</p>
           <p className="text-sm text-slate-500">
-            Temporary facts that override the knowledge base, like a closed pool or a festival menu. {open.length}/
-            {limit} in use.
+            {words.description} {open.length}/{limit} in use.
           </p>
         </div>
         {editable ? (
@@ -218,6 +221,7 @@ function NoticeSheet({
 }
 
 function NoticeForm({ slug, notice, onClose }: { slug: string; notice: KbNotice | null; onClose: () => void }) {
+  const words = WORDING[industryOf(useHotel().hotel)].notices;
   const { create, update } = useNoticeActions(slug);
   const [title, setTitle] = useState(notice?.title ?? "");
   const [body, setBody] = useState(notice?.body ?? "");
@@ -254,13 +258,13 @@ function NoticeForm({ slug, notice, onClose }: { slug: string; notice: KbNotice 
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             maxLength={120}
-            placeholder="e.g. Rooftop pool closed"
+            placeholder={words.titlePlaceholder}
             className="field"
           />
         </label>
         <label className="block space-y-1.5">
           <span className="flex items-center justify-between text-sm font-medium text-slate-700">
-            What guests should be told
+            {words.bodyLabel}
             <span className="text-xs font-normal text-slate-400">{body.length}/1000</span>
           </span>
           <textarea
@@ -268,7 +272,7 @@ function NoticeForm({ slug, notice, onClose }: { slug: string; notice: KbNotice 
             onChange={(event) => setBody(event.target.value)}
             maxLength={1000}
             rows={5}
-            placeholder="The rooftop pool is closed for repairs. Guests can use the spa pool on the ground floor."
+            placeholder={words.bodyPlaceholder}
             className="field"
           />
         </label>
@@ -284,7 +288,7 @@ function NoticeForm({ slug, notice, onClose }: { slug: string; notice: KbNotice 
         </div>
         <p className={datesValid ? "text-xs text-slate-500" : "text-xs text-rose-600"}>
           {datesValid
-            ? "Leave the start empty to begin now, and the end empty to keep it until you end it. Days are in the hotel's timezone."
+            ? `Leave the start empty to begin now, and the end empty to keep it until you end it. Days are in ${words.timezone}.`
             : "The end date is before the start date."}
         </p>
       </div>

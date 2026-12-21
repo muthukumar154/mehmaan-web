@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, CalendarCheck, KeyRound, Loader2, MessagesSquare, Plug, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, Bot, CalendarCheck, KeyRound, Loader2, MessagesSquare, Plug, Shirt, Users, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Panel, Pill, StatCard } from "@/components/shell/page";
@@ -8,19 +8,35 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useConfigActions, type HotelConfig } from "@/lib/admin";
 import { shortTime } from "@/lib/format";
+import { industryOf } from "@/lib/industry";
+import { useProducts } from "@/lib/products";
 import { useAdminOverview } from "@/lib/workspace";
+import { useBusinessWords } from "../scope";
 
-type Tab = "agent" | "booking" | "channels" | "members";
+type Tab = "agent" | "booking" | "products" | "shop-info" | "channels" | "members";
+
+interface Check {
+  icon: LucideIcon;
+  title: string;
+  value: string;
+  tone: "emerald" | "slate" | "amber";
+  tab: Tab;
+}
 
 export function OverviewTab({ config, onOpenTab }: { config: HotelConfig; onOpenTab: (tab: Tab) => void }) {
-  const { hotel, agent, booking, channels, secrets } = config;
+  const { hotel, agent, booking, channels } = config;
   const overview = useAdminOverview();
+  const words = useBusinessWords();
+  const shop = industryOf(hotel) === "retail";
+  // Djubo is a hotel booking system.
+  const secrets = config.secrets.filter((secret) => !shop || !secret.key.startsWith("djubo."));
+  const products = useProducts(hotel.slug, { q: "", type: "", stock: "", page: 1 }, shop).data?.shopTotal;
   const row = overview.data?.hotels.find((candidate) => candidate.slug === hotel.slug);
   const enabledAgents = Object.values(agent.specialists).filter((specialist) => specialist.enabled).length;
   const storedSecrets = secrets.filter((secret) => secret.configured).length;
   const channelCount = [channels.whatsappEnabled, channels.instagramEnabled].filter(Boolean).length;
 
-  const checks: Array<{ icon: LucideIcon; title: string; value: string; tone: "emerald" | "slate" | "amber"; tab: Tab }> = [
+  const hotelChecks: Check[] = [
     {
       icon: Bot,
       title: "Agent",
@@ -40,6 +56,25 @@ export function OverviewTab({ config, onOpenTab }: { config: HotelConfig; onOpen
       tone: booking.type === "djubo" ? (booking.djuboAvailable ? "emerald" : "amber") : "slate",
       tab: "booking",
     },
+  ];
+  const shopChecks: Check[] = [
+    {
+      icon: Shirt,
+      title: "Products",
+      value: products === undefined ? "Loading…" : products ? `${products} added` : "None yet",
+      tone: products ? "emerald" : "slate",
+      tab: "products",
+    },
+    {
+      icon: BookOpen,
+      title: "Shop info",
+      value: hotel.kbVersion ? "Added" : "Nothing added yet",
+      tone: hotel.kbVersion ? "emerald" : "slate",
+      tab: "shop-info",
+    },
+  ];
+  const checks: Check[] = [
+    ...(shop ? shopChecks : hotelChecks),
     {
       icon: Plug,
       title: "Channels",
@@ -64,14 +99,14 @@ export function OverviewTab({ config, onOpenTab }: { config: HotelConfig; onOpen
         <StatCard label="Conversations" value={row?.conversations ?? "–"} icon={MessagesSquare} tone="violet" />
         <StatCard label="Team members" value={row?.members ?? "–"} icon={Users} tone="teal" />
         <StatCard
-          label="Knowledge base"
+          label={shop ? "Shop info" : "Knowledge base"}
           value={`v${hotel.kbVersion}`}
           hint={hotel.lastIngestedAt ? `Updated ${shortTime(hotel.lastIngestedAt)}` : "Nothing ingested yet"}
           icon={CalendarCheck}
         />
       </div>
 
-      <Panel title="Configuration" description="Where this hotel stands. Click a row to change it.">
+      <Panel title="Configuration" description={`Where this ${words.one} stands. Click a row to change it.`}>
         <ul className="divide-y divide-slate-100">
           {checks.map((check) => {
             const Icon = check.icon;
@@ -99,21 +134,27 @@ export function OverviewTab({ config, onOpenTab }: { config: HotelConfig; onOpen
 
 function StatusPanel({ slug, status, name }: { slug: string; status: string; name: string }) {
   const { status: save } = useConfigActions(slug);
+  const words = useBusinessWords();
   const [confirming, setConfirming] = useState(false);
   const active = status === "active";
   const next = active ? "paused" : "active";
 
   return (
-    <Panel title="Hotel status" description="A paused hotel stops answering guests on every channel; its data is kept.">
+    <Panel
+      title={`${words.One} status`}
+      description={`A paused ${words.one} stops answering ${words.customers} on every channel; its data is kept.`}
+    >
       <div className="flex flex-wrap items-center gap-4 p-5">
         <Pill tone={active ? "emerald" : "amber"} className="capitalize">
           {status}
         </Pill>
         <p className="flex-1 text-sm text-slate-600">
-          {active ? "Guests are being answered." : "The assistant is off and the widget shows the hotel as unavailable."}
+          {active
+            ? `The assistant is answering ${words.customers}.`
+            : `The assistant is off and the widget shows the ${words.one} as unavailable.`}
         </p>
         <Button variant={active ? "outline" : "default"} onClick={() => setConfirming(true)}>
-          {active ? "Pause hotel" : "Reactivate hotel"}
+          {active ? `Pause ${words.one}` : `Reactivate ${words.one}`}
         </Button>
       </div>
 
@@ -124,7 +165,7 @@ function StatusPanel({ slug, status, name }: { slug: string; status: string; nam
             <DialogDescription>
               {active
                 ? "The assistant stops replying on web chat, WhatsApp and Instagram until you reactivate it."
-                : "The assistant starts answering guests again right away."}
+                : `The assistant starts answering ${words.customers} again right away.`}
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-2">
@@ -137,7 +178,7 @@ function StatusPanel({ slug, status, name }: { slug: string; status: string; nam
               onClick={() =>
                 save.mutate(next, {
                   onSuccess: () => {
-                    toast.success(active ? "Hotel paused" : "Hotel reactivated");
+                    toast.success(active ? `${words.One} paused` : `${words.One} reactivated`);
                     setConfirming(false);
                   },
                   onError: (error) => toast.error(error.message),

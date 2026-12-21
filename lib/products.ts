@@ -1,0 +1,265 @@
+"use client";
+
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "./api";
+
+/** A shop's catalogue. Mirrors mehmaan-api `src/retail/products`. Money is in paise. */
+
+export interface ProductField {
+  key: string;
+  label: string;
+  options?: string[];
+}
+
+export const TYPE_GROUPS = ["Women", "Men", "Kids", "Accessories"] as const;
+
+export interface ProductType {
+  id: string;
+  label: string;
+  /** Null for a type the shop made itself. */
+  group: (typeof TYPE_GROUPS)[number] | null;
+  prefix: string;
+  sizes: string[];
+  /** Sizes follow body measurements, so it has a size chart. */
+  chart: boolean;
+  fields: ProductField[];
+  /** Offered for new products. */
+  enabled: boolean;
+  custom: boolean;
+  /** How many products have this type. */
+  products: number;
+  /** The code a new product of this type gets when none is typed. */
+  nextCode: string;
+}
+
+/** A type the shop makes itself. */
+export interface OwnTypeInput {
+  name: string;
+  prefix: string;
+  sizes: string[];
+  chart: boolean;
+}
+
+export interface SizeChartRow {
+  size: string;
+  bustMin: number | null;
+  bustMax: number | null;
+  waistMin: number | null;
+  waistMax: number | null;
+  hipMin: number | null;
+  hipMax: number | null;
+}
+
+export interface ProductSetup {
+  types: ProductType[];
+  sizeCharts: Array<{ type: string; rows: SizeChartRow[] }>;
+  limits: { products: number; photos: number; variants: number; sizeRows: number; ownTypes: number; typeSizes: number; pageSize: number };
+}
+
+export interface ProductPhoto {
+  fileId: string;
+  url: string;
+  /** The colour it shows, when the owner marked it. */
+  colour?: string | null;
+}
+
+export interface Variant {
+  id: string;
+  colour: string;
+  size: string;
+  inStock: boolean;
+  /** Null when the shop does not count pieces. */
+  count: number | null;
+}
+
+export interface Product {
+  id: string;
+  code: string;
+  type: string;
+  name: string;
+  description: string | null;
+  price: number;
+  offerPrice: number | null;
+  attributes: Record<string, string>;
+  sizeChart: SizeChartRow[];
+  active: boolean;
+  photos: ProductPhoto[];
+  variants: Variant[];
+}
+
+export interface ProductPage {
+  products: Product[];
+  total: number;
+  page: number;
+  pageSize: number;
+  /** Before any filter. */
+  shopTotal: number;
+}
+
+export interface ProductInput {
+  code?: string;
+  type: string;
+  name: string;
+  description: string | null;
+  price: number;
+  offerPrice: number | null;
+  photoFileIds: string[];
+  /** Only the photos marked with a colour. */
+  photoColours: Array<{ fileId: string; colour: string }>;
+  attributes: Record<string, string>;
+  sizeChart: SizeChartRow[];
+  active: boolean;
+  /** Without stock: the server keeps what staff set meanwhile. */
+  variants: Array<{ colour: string; size: string }>;
+}
+
+export interface ProductFilters {
+  q: string;
+  type: string;
+  stock: "" | "in" | "out";
+  page: number;
+}
+
+export type StockChange = { variantId: string; inStock?: boolean; count?: number | null };
+
+/** Ready-made types by group, then the shop's own. Empty groups are left out. */
+export function byGroup(types: ProductType[]): Array<{ label: string; types: ProductType[] }> {
+  return [
+    ...TYPE_GROUPS.map((group) => ({ label: group, types: types.filter((type) => type.group === group) })),
+    { label: "Your own types", types: types.filter((type) => !type.group) },
+  ].filter((group) => group.types.length);
+}
+
+/** "Kurta" alone could be a woman's: outside its group it needs the word. */
+export const fullTypeName = (type: ProductType) => (type.group === "Men" ? `Men's ${type.label.toLowerCase()}` : type.label);
+
+export const isAvailable = (variant: Variant) => variant.inStock && variant.count !== 0;
+
+/** Sizes under their colour, in the shop's order. */
+export function byColour<T extends { colour: string }>(variants: T[]): Array<{ colour: string; variants: T[] }> {
+  const groups: Array<{ colour: string; variants: T[] }> = [];
+  for (const variant of variants) {
+    const group = groups.find((candidate) => candidate.colour === variant.colour);
+    if (group) group.variants.push(variant);
+    else groups.push({ colour: variant.colour, variants: [variant] });
+  }
+  return groups;
+}
+
+const keys = {
+  all: (slug: string) => ["products", slug] as const,
+  list: (slug: string, filters: ProductFilters) => ["products", slug, "list", filters] as const,
+  setup: (slug: string) => ["products", slug, "setup"] as const,
+};
+
+export function useProducts(slug: string, filters: ProductFilters, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: keys.list(slug, filters),
+    queryFn: () => {
+      const query = new URLSearchParams({ page: String(filters.page) });
+      if (filters.q.trim()) query.set("q", filters.q.trim());
+      if (filters.type) query.set("type", filters.type);
+      if (filters.stock) query.set("stock", filters.stock);
+      return api<ProductPage>(`/api/hotels/${slug}/products?${query.toString()}`);
+    },
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useProductSetup(slug: string) {
+  return useQuery({
+    queryKey: keys.setup(slug),
+    queryFn: () => api<ProductSetup>(`/api/hotels/${slug}/products/setup`),
+  });
+}
+
+export function useProductActions(slug: string) {
+  const client = useQueryClient();
+  const base = `/api/hotels/${slug}/products`;
+  const send = <T>(method: string, path: string, body?: unknown) =>
+    api<T>(`${base}${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+  const refresh = () => client.invalidateQueries({ queryKey: keys.all(slug) });
+  const saveSetup = (setup: ProductSetup) => client.setQueryData(keys.setup(slug), setup);
+
+  return {
+    create: useMutation({
+      mutationFn: (input: ProductInput) => send<Product>("POST", "", input),
+      onSuccess: refresh,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, patch }: { id: string; patch: Partial<ProductInput> }) =>
+        send<Product>("PATCH", `/${id}`, patch),
+      onSuccess: refresh,
+    }),
+    setStock: useMutation({
+      mutationFn: ({ id, changes }: { id: string; changes: StockChange[] }) =>
+        send<Product>("PATCH", `/${id}/stock`, { changes }),
+      // Also after an error: the size may have been removed meanwhile.
+      onSettled: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) => send<{ ok: boolean }>("DELETE", `/${id}`),
+      onSuccess: refresh,
+    }),
+    setSizeChart: useMutation({
+      mutationFn: ({ type, rows }: { type: string; rows: SizeChartRow[] }) =>
+        send<ProductSetup>("PUT", `/size-charts/${type}`, { rows }),
+      onSuccess: saveSetup,
+    }),
+    switchType: useMutation({
+      mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
+        send<ProductSetup>("PUT", `/types/${id}/enabled`, { enabled }),
+      onSuccess: saveSetup,
+    }),
+    saveType: useMutation({
+      mutationFn: ({ id, input }: { id: string | null; input: OwnTypeInput }) =>
+        id ? send<ProductSetup>("PATCH", `/types/${id}`, input) : send<ProductSetup>("POST", "/types", input),
+      onSuccess: saveSetup,
+    }),
+    removeType: useMutation({
+      mutationFn: (id: string) => send<ProductSetup>("DELETE", `/types/${id}`),
+      onSuccess: saveSetup,
+    }),
+  };
+}
+
+const LONGEST_SIDE = 1_600;
+
+/** Phone photos are often over the 5 MB limit; this also drops their location data. */
+async function shrinkPhoto(file: File): Promise<Blob> {
+  const image = await createImageBitmap(file).catch(() => {
+    throw new Error(`${file.name} can't be opened. Use a JPEG or PNG photo.`);
+  });
+  const scale = Math.min(1, LONGEST_SIDE / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("This browser can't prepare photos.");
+  // JPEG has no transparency: without this, see-through areas turn black.
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error(`${file.name} couldn't be prepared.`))),
+      "image/jpeg",
+      0.85,
+    ),
+  );
+}
+
+export async function uploadProductPhoto(slug: string, file: File): Promise<ProductPhoto> {
+  const photo = await shrinkPhoto(file);
+  return api<ProductPhoto>(`/api/hotels/${slug}/products/photos`, {
+    method: "POST",
+    body: photo,
+    headers: {
+      "content-type": "image/jpeg",
+      // Headers are ASCII only.
+      "x-filename": `${file.name.replace(/\.[^.]+$/, "").replace(/[^\w.-]+/g, "-").slice(0, 80) || "photo"}.jpg`,
+    },
+  });
+}

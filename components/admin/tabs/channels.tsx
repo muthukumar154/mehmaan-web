@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { InstagramLogo, WhatsAppLogo } from "@/components/brand/channel-logos";
+import { MetaAppPanel } from "@/components/channels/meta-app-panel";
 import { Panel, Pill } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { Field, ToggleRow } from "../form";
 import { RevealDialog, REVEAL_SECONDS } from "../secret-row";
 import { EncryptionWarning } from "./booking";
+import { useBusinessWords } from "../scope";
 
 /**
  * One card per channel; every setting appears once. Save stores the plain
@@ -46,6 +48,7 @@ export function ChannelsTab({ slug, config }: { slug: string; config: HotelConfi
           <EncryptionWarning />
         </div>
       ) : null}
+      <MetaAppPanel slug={slug} />
       <WhatsAppCard
         key={remountKey(config.channels.whatsappEnabled, config.channels.whatsappPhoneNumberId, config.channels.whatsappDisplayName, secret("whatsapp.token")?.configured, secret("whatsapp.businessAccountId")?.preview)}
         slug={slug}
@@ -63,6 +66,7 @@ export function ChannelsTab({ slug, config }: { slug: string; config: HotelConfi
 // ── WhatsApp ──────────────────────────────────────────────────────────────
 
 function WhatsAppCard({ slug, config }: { slug: string; config: HotelConfig }) {
+  const words = useBusinessWords();
   const channels = config.channels;
   const hasToken = isConfigured(config, "whatsapp.token");
   const initial = {
@@ -109,7 +113,7 @@ function WhatsAppCard({ slug, config }: { slug: string; config: HotelConfig }) {
       channel="whatsapp"
       name="WhatsApp"
       logo={<WhatsAppLogo className="size-6" />}
-      description="WhatsApp Cloud API: guests chat with the hotel's number."
+      description={`WhatsApp Cloud API: ${words.customers} chat with the ${words.one}'s number.`}
       connected={channels.whatsappEnabled && hasToken && Boolean(channels.whatsappPhoneNumberId)}
       hasCredentials={hasToken && Boolean(channels.whatsappPhoneNumberId)}
       enabled={draft.enabled}
@@ -124,7 +128,7 @@ function WhatsAppCard({ slug, config }: { slug: string; config: HotelConfig }) {
       tokenKey="whatsapp.token"
       hasToken={hasToken}
     >
-      <Field label="Phone number id" hint="From API setup, not the phone number itself. Routes messages to this hotel.">
+      <Field label="Phone number id" hint={`From API setup, not the phone number itself. Routes messages to this ${words.one}.`}>
         <MaskedInput mono numeric value={draft.phoneNumberId} onChange={(phoneNumberId) => set({ phoneNumberId })} />
       </Field>
       <Field label="WhatsApp business account id" hint="Needed to subscribe the number to the app.">
@@ -141,6 +145,7 @@ function WhatsAppCard({ slug, config }: { slug: string; config: HotelConfig }) {
 // ── Instagram ─────────────────────────────────────────────────────────────
 
 function InstagramCard({ slug, config }: { slug: string; config: HotelConfig }) {
+  const words = useBusinessWords();
   const channels = config.channels;
   const hasToken = isConfigured(config, "instagram.token");
   const initial = {
@@ -178,12 +183,12 @@ function InstagramCard({ slug, config }: { slug: string; config: HotelConfig }) 
       channel="instagram"
       name="Instagram"
       logo={<InstagramLogo className="size-6" />}
-      description="Instagram Direct messages to the hotel's professional account."
+      description={`Instagram Direct messages to the ${words.one}'s professional account.`}
       connected={channels.instagramEnabled && hasToken && Boolean(channels.instagramAccountId)}
       hasCredentials={hasToken && Boolean(channels.instagramAccountId)}
       enabled={draft.enabled}
       onEnabled={(enabled) => set({ enabled })}
-      steps="Token: Meta app → Instagram → API setup with Instagram business login → Generate access token for the hotel's account. The account is found from the token."
+      steps={`Token: Meta app → Instagram → API setup with Instagram business login → Generate access token for the ${words.one}'s account. The account is found from the token.`}
       webhook={channels.webhooks.instagram}
       dirty={credentialsChanged || Object.keys(settings).length > 0}
       saving={save.pending}
@@ -205,7 +210,7 @@ function InstagramCard({ slug, config }: { slug: string; config: HotelConfig }) 
       <TokenField slug={slug} tokenKey="instagram.token" value={draft.token} hasToken={hasToken} onChange={(token) => set({ token })} className="sm:col-span-2" />
       {choices?.length ? (
         <fieldset className="space-y-2 sm:col-span-2">
-          <legend className="text-sm font-medium text-slate-700">The token covers several accounts. Which one is this hotel?</legend>
+          <legend className="text-sm font-medium text-slate-700">The token covers several accounts. Which one is this {words.one}?</legend>
           {choices.map((choice) => (
             <label key={choice.id} className="flex items-center gap-2 text-sm text-slate-700">
               <input
@@ -269,6 +274,7 @@ function ChannelCard({
   extra?: ReactNode;
   children: ReactNode;
 }) {
+  const words = useBusinessWords();
   const status = useChannelConnection(slug, channel, hasCredentials);
   const { webhook: register } = useMetaConnect(slug, channel);
   // Meta stores the webhook URL; show what it has, else this server's own.
@@ -337,7 +343,7 @@ function ChannelCard({
 
       <ToggleRow
         title={`Enable ${name}`}
-        description="Answer guests on this channel."
+        description={`Answer ${words.customers} on this channel.`}
         checked={enabled}
         onChange={onEnabled}
       />
@@ -355,7 +361,7 @@ function ChannelCard({
       <div className="border-t border-slate-100 p-5">
         <Field
           label="Webhook URL"
-          hint="Where Meta delivers guest messages. Shared by every hotel on this Meta app. A bare tunnel URL is fine: the path is added. Saving checks the URL answers, then registers it with Meta."
+          hint={`Where Meta delivers ${words.customer} messages. Shared by every ${words.one} on this Meta app. A bare tunnel URL is fine: the path is added. Saving checks the URL answers, then registers it with Meta.`}
         >
           <input
             className="field font-mono text-xs"
@@ -559,6 +565,7 @@ function TokenField({
 }
 
 function RemoveToken({ slug, tokenKey, name }: { slug: string; tokenKey: SecretKey; name: string }) {
+  const words = useBusinessWords();
   const { clearSecret } = useConfigActions(slug);
   const [confirm, setConfirm] = useState(false);
   if (!confirm) {
@@ -570,7 +577,7 @@ function RemoveToken({ slug, tokenKey, name }: { slug: string; tokenKey: SecretK
   }
   return (
     <p className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-      {name} stops answering guests until a new token is saved.
+      {name} stops answering {words.customers} until a new token is saved.
       <Button
         size="sm"
         variant="destructive"
@@ -637,6 +644,7 @@ function useSave(
   name: string,
   onChoices?: (choices: ChannelConnection["choices"]) => void,
 ) {
+  const words = useBusinessWords();
   const { connect } = useMetaConnect(slug, channel);
   const { channels } = useConfigActions(slug);
   return {
@@ -648,7 +656,7 @@ function useSave(
           connection = await connect.mutateAsync(input);
           if (connection.choices) {
             onChoices?.(connection.choices);
-            toast.info("Pick the hotel's account, then save again.");
+            toast.info(`Pick the ${words.one}'s account, then save again.`);
             return false;
           }
         }

@@ -4,11 +4,13 @@ import { Bot, CalendarCheck, CheckCircle2, Hand, Loader2, UserCheck, UserMinus }
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useHotel } from "@/components/shell/hotel-context";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { copy } from "@/lib/copy";
 import { displayName, handle, windowLeft } from "@/lib/format";
-import { useAssign, useConversation, useOlderMessages, useResolve } from "@/lib/queries";
+import { industryOf } from "@/lib/industry";
+import { useAssign, useConversation, useOlderMessages, useResolve, useResume } from "@/lib/queries";
 import type { ConversationDetail } from "@/lib/types";
 import { ChannelBadge } from "./channel-badge";
 import { Composer } from "./composer";
@@ -35,6 +37,8 @@ export function ConversationView({ slug, id, userId }: { slug: string; id: strin
 function Loaded({ slug, conversation, userId }: { slug: string; conversation: ConversationDetail; userId: string }) {
   const assign = useAssign(slug, conversation.id);
   const resolve = useResolve(slug, conversation.id);
+  const resume = useResume(slug, conversation.id);
+  const shop = industryOf(useHotel().hotel) === "retail";
   const older = useOlderMessages(slug, conversation.id, conversation.messages[0]?.id ?? null);
   const scroller = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -127,6 +131,17 @@ function Loaded({ slug, conversation, userId }: { slug: string; conversation: Co
               {copy.conversation.assignToMe}
             </Button>
           )}
+          {shop && conversation.botPaused && conversation.status !== "resolved" && conversation.status !== "opted_out" ? (
+            <Button
+              variant="outline"
+              disabled={resume.isPending}
+              title={copy.conversation.turnOnHint}
+              onClick={() => resume.mutate(undefined, { onError })}
+            >
+              <Bot className="size-4" />
+              {copy.conversation.turnOn}
+            </Button>
+          ) : null}
           {conversation.status !== "resolved" && conversation.status !== "opted_out" ? (
             <Button
               disabled={resolve.isPending}
@@ -141,6 +156,17 @@ function Loaded({ slug, conversation, userId }: { slug: string; conversation: Co
       </header>
 
       <StayBar conversation={conversation} />
+      {conversation.ownerAttention && conversation.status !== "resolved" ? (
+        <div className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          <p>
+            {copy.conversation.ownerQuestion} <q className="font-medium">{conversation.ownerAttention.question}</q>
+          </p>
+          {/* Website chats can't be replied to from here. */}
+          {conversation.channel !== "web" ? (
+            <p className="text-xs text-amber-800">{copy.conversation.ownerQuestionHint}</p>
+          ) : null}
+        </div>
+      ) : null}
 
       <div ref={scroller} className="flex-1 space-y-3 overflow-y-auto bg-slate-50/70 px-4 py-4">
         {canLoadOlder ? (

@@ -4,13 +4,15 @@ import { Building2, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
-import { EmptyState } from "@/components/shell/page";
+import { EmptyState, Pill } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { initials } from "@/lib/format";
+import { industryOf } from "@/lib/industry";
 import { useAdminOverview } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import { CreateHotel } from "./platform-pages";
+import { useAdminScope, useScopeWords } from "./scope";
 
 /**
  * Hotels section frame: a searchable list on the left, the selected hotel on
@@ -37,12 +39,17 @@ export function HotelsFrame({ children }: { children: ReactNode }) {
 
 function HotelList({ selected }: { selected: string | null }) {
   const { data, isPending } = useAdminOverview();
+  const { industry, base } = useAdminScope();
+  const words = useScopeWords();
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
 
+  const all = useMemo(
+    () => (data?.hotels ?? []).filter((hotel) => !industry || industryOf(hotel) === industry),
+    [data, industry],
+  );
   const hotels = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const all = data?.hotels ?? [];
     if (!needle) return all;
     return all.filter(
       (hotel) =>
@@ -50,21 +57,23 @@ function HotelList({ selected }: { selected: string | null }) {
         hotel.slug.includes(needle) ||
         (hotel.address?.city ?? "").toLowerCase().includes(needle),
     );
-  }, [data, query]);
+  }, [all, query]);
 
   return (
     <div className="flex h-full flex-col">
       <div className="space-y-3 border-b border-slate-100 p-4">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-lg font-semibold tracking-tight text-slate-900">Hotels</h1>
+            <h1 className="text-lg font-semibold tracking-tight text-slate-900">{words.Many}</h1>
             <p className="text-xs text-slate-500">
-              {data ? `${data.totals.hotels} total · ${data.totals.activeHotels} active` : "Loading…"}
+              {data
+                ? `${all.length} total · ${all.filter((hotel) => hotel.status === "active").length} active`
+                : "Loading…"}
             </p>
           </div>
           <Button size="sm" onClick={() => setCreating(true)}>
             <Plus className="size-4" />
-            Add hotel
+            Add {words.one}
           </Button>
         </div>
         <label className="relative block">
@@ -74,7 +83,7 @@ function HotelList({ selected }: { selected: string | null }) {
             placeholder="Search by name, slug or city"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            aria-label="Search hotels"
+            aria-label={`Search ${words.Many.toLowerCase()}`}
           />
         </label>
       </div>
@@ -93,7 +102,7 @@ function HotelList({ selected }: { selected: string | null }) {
               return (
                 <li key={hotel.id}>
                   <Link
-                    href={`/admin/hotels/${hotel.slug}`}
+                    href={`${base}/${hotel.slug}`}
                     className={cn(
                       "flex items-center gap-3 rounded-xl px-3 py-2.5 transition",
                       active ? "bg-indigo-50 ring-1 ring-indigo-100" : "hover:bg-slate-50",
@@ -108,7 +117,10 @@ function HotelList({ selected }: { selected: string | null }) {
                       {initials(hotel.name)}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-slate-900">{hotel.name}</span>
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-sm font-medium text-slate-900">{hotel.name}</span>
+                        {!industry && industryOf(hotel) === "retail" ? <Pill tone="amber">Shop</Pill> : null}
+                      </span>
                       <span className="block truncate font-mono text-[11px] text-slate-500">{hotel.slug}</span>
                     </span>
                     <span
@@ -126,8 +138,8 @@ function HotelList({ selected }: { selected: string | null }) {
         ) : (
           <EmptyState
             icon={Building2}
-            title={query ? "No hotel matches" : "No hotels yet"}
-            description={query ? "Try another name, slug or city." : "Add the first hotel to get started."}
+            title={query ? `No ${words.one} matches` : `No ${words.Many.toLowerCase()} yet`}
+            description={query ? "Try another name, slug or city." : `Add the first ${words.one} to get started.`}
           />
         )}
       </div>

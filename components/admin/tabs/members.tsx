@@ -11,6 +11,7 @@ import { initials } from "@/lib/format";
 import { useMe } from "@/lib/queries";
 import { useMemberActions, useMembers } from "@/lib/workspace";
 import { Field } from "../form";
+import { useBusinessWords } from "../scope";
 
 /**
  * The hotel's team, managed by a platform admin. Same API as the owner's
@@ -18,6 +19,7 @@ import { Field } from "../form";
  */
 export function MembersTab({ slug }: { slug: string }) {
   const { data: me } = useMe();
+  const words = useBusinessWords();
   const { data, isPending } = useMembers(slug);
   const { add, remove } = useMemberActions(slug);
   const empty = { email: "", name: "", password: "", role: "owner" as "owner" | "staff" };
@@ -30,7 +32,7 @@ export function MembersTab({ slug }: { slug: string }) {
       { email: form.email, name: form.name || undefined, password: form.password || undefined, role: form.role },
       {
         onSuccess: (result) => {
-          toast.success(result.createdAccount ? "Account created and added" : "Added to the hotel");
+          toast.success(result.createdAccount ? "Account created and added" : `Added to the ${words.one}`);
           setForm(empty);
           setNeedsPassword(false);
         },
@@ -46,7 +48,7 @@ export function MembersTab({ slug }: { slug: string }) {
 
   return (
     <div className="space-y-6">
-      <Panel title="Members" description="Owners manage settings and knowledge; staff answer guests.">
+      <Panel title="Members" description={`Owners manage settings and knowledge; staff answer ${words.customers}.`}>
         {isPending ? (
           <div className="space-y-2 p-5">
             <Skeleton className="h-12" />
@@ -77,7 +79,7 @@ export function MembersTab({ slug }: { slug: string }) {
                     onClick={() =>
                       remove.mutate(member.id, {
                         onSuccess: () => {
-                          toast("Removed from the hotel");
+                          toast(`Removed from the ${words.one}`);
                           setConfirmRemove(null);
                         },
                         onError: (error) => toast.error(error.message),

@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { shortTime } from "@/lib/format";
+import { industryOf } from "@/lib/industry";
 import {
   downloadSourceFile,
   KB_DOCUMENT_ACCEPT,
@@ -48,6 +49,7 @@ import {
 } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import { NoticesPanel } from "./notices";
+import { WORDING, type Starter } from "./wording";
 
 export const SOURCE_META: Record<SourceType, { label: string; icon: LucideIcon; tone: string }> = {
   profile: { label: "Hotel profile", icon: Building2, tone: "bg-indigo-50 text-indigo-600" },
@@ -70,8 +72,15 @@ function keyFromTitle(title: string): string {
   return base.length >= 2 ? base : `source-${Date.now().toString(36)}`;
 }
 
+/** The words for the business on screen: a hotel or a shop. */
+function useWording() {
+  return WORDING[industryOf(useHotel().hotel)];
+}
+
 export function Knowledge() {
   const { hotel } = useHotel();
+  const words = useWording();
+  const [starter, setStarter] = useState<Starter | null>(null);
   const { data, isPending } = useSources(hotel.slug);
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [filter, setFilter] = useState<SourceType | "all">("all");
@@ -87,21 +96,43 @@ export function Knowledge() {
     .reduce((sum, source) => sum + (source.chunks ?? 0), 0);
   const processing = sources.filter((source) => source.status === "processing").length;
   const failed = sources.filter((source) => source.status === "failed").length;
+  const missing = words.starters.filter((item) => !sources.some((source) => source.externalKey === item.key));
+
+  function open(key: string, from: Starter | null = null) {
+    setStarter(from);
+    setEditing(key);
+  }
 
   return (
     <PageBody>
       <PageHeader
-        title="Knowledge base"
-        description="Everything your assistant knows about the hotel. It answers guests only from what's here."
+        title={words.title}
+        description={words.description}
         actions={
           editable ? (
-            <Button size="lg" onClick={() => setEditing("new")} className="bg-brand shadow-lift">
+            <Button size="lg" onClick={() => open("new")} className="bg-brand shadow-lift">
               <Plus className="size-4" />
               Add knowledge
             </Button>
           ) : null
         }
       />
+
+      {editable && data && missing.length ? (
+        <Panel
+          title="Customers often ask about these"
+          description="Pick a topic, fill in what applies and save. Lines you leave empty are skipped."
+        >
+          <div className="flex flex-wrap gap-2 p-5">
+            {missing.map((item) => (
+              <Button key={item.key} variant="outline" onClick={() => open("new", item)}>
+                <Plus className="size-4" />
+                {item.title}
+              </Button>
+            ))}
+          </div>
+        </Panel>
+      ) : null}
 
       <TestPanel slug={hotel.slug} />
 
@@ -113,7 +144,7 @@ export function Knowledge() {
         </FilterChip>
         {typesPresent.map((type) => (
           <FilterChip key={type} active={filter === type} onClick={() => setFilter(type)}>
-            {SOURCE_META[type].label}{" "}
+            {words.labels[type] ?? SOURCE_META[type].label}{" "}
             <span className="opacity-60">{sources.filter((source) => source.type === type).length}</span>
           </FilterChip>
         ))}
@@ -133,7 +164,7 @@ export function Knowledge() {
       ) : visible.length ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {visible.map((source) => (
-            <SourceCard key={source.externalKey} source={source} onOpen={() => setEditing(source.externalKey)} />
+            <SourceCard key={source.externalKey} source={source} onOpen={() => open(source.externalKey)} />
           ))}
         </div>
       ) : (
@@ -141,10 +172,10 @@ export function Knowledge() {
           <EmptyState
             icon={BookOpen}
             title="Nothing here yet"
-            description="Add your rooms, policies, dining and FAQs. The more the assistant knows, the less it hands over to your team."
+            description={words.empty}
             action={
               editable ? (
-                <Button onClick={() => setEditing("new")}>
+                <Button onClick={() => open("new")}>
                   <Plus className="size-4" />
                   Add knowledge
                 </Button>
@@ -158,6 +189,7 @@ export function Knowledge() {
         slug={hotel.slug}
         sourceKey={editing}
         editable={editable}
+        starter={starter}
         existingKeys={sources.map((source) => source.externalKey)}
         onClose={() => setEditing(null)}
       />
@@ -189,6 +221,7 @@ function FilterChip({
 
 function SourceCard({ source, onOpen }: { source: KbSource; onOpen: () => void }) {
   const meta = SOURCE_META[source.type] ?? SOURCE_META.other;
+  const words = useWording();
   const Icon = meta.icon;
   return (
     <button
@@ -206,7 +239,7 @@ function SourceCard({ source, onOpen }: { source: KbSource; onOpen: () => void }
       </div>
       <p className="mt-4 line-clamp-2 font-medium text-slate-900 group-hover:text-indigo-700">{source.title}</p>
       <p className="mb-3 mt-1 flex items-center gap-1.5 text-xs text-slate-500">
-        {meta.label}
+        {words.labels[source.type] ?? meta.label}
         {source.file ? (
           <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-slate-600">
             {source.file.kind === "markdown" ? "text" : source.file.kind}
@@ -217,7 +250,7 @@ function SourceCard({ source, onOpen }: { source: KbSource; onOpen: () => void }
         <p className="mt-2 line-clamp-2 text-xs text-rose-600">{source.failureReason}</p>
       ) : null}
       {source.status !== "active" && source.liveVersion ? (
-        <p className="mt-2 text-xs text-slate-500">Guests are still answered from v{source.liveVersion}.</p>
+        <p className="mt-2 text-xs text-slate-500">{words.customers} are still answered from v{source.liveVersion}.</p>
       ) : null}
       <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] text-slate-400">
         <span>{source.status === "active" ? `${source.chunks ?? "–"} passages` : " "}</span>
@@ -261,11 +294,12 @@ function FailureBanner({
   editable: boolean;
 }) {
   const { retry } = useSourceActions(slug);
+  const words = useWording();
   if (source.status === "processing") {
     return (
       <div className="flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
         <Loader2 className="size-4 animate-spin" />
-        Indexing this version. Guests get the previous version until it is ready.
+        Indexing this version. {words.customers} get the previous version until it is ready.
       </div>
     );
   }
@@ -298,6 +332,7 @@ function FailureBanner({
 }
 
 function TestPanel({ slug }: { slug: string }) {
+  const words = useWording().test;
   const [question, setQuestion] = useState("");
   const q = useDeferredValue(question);
   const { data, isFetching } = useKbSearch(slug, q);
@@ -308,17 +343,17 @@ function TestPanel({ slug }: { slug: string }) {
       <div className="relative">
         <div className="flex items-center gap-2 text-sm font-medium">
           <Sparkles className="size-4 text-teal-300" />
-          Test it like a guest
+          {words.title}
         </div>
         <p className="mt-1 text-sm text-indigo-100/70">
-          Type a question and see which passages the assistant would use to answer.
+          {words.description}
         </p>
         <div className="relative mt-4">
           <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-indigo-200/60" />
           <input
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
-            placeholder="e.g. Is breakfast included? What time is check-out?"
+            placeholder={words.placeholder}
             className="h-12 w-full rounded-xl border border-white/15 bg-white/10 pl-11 pr-10 text-sm text-white placeholder:text-indigo-200/50 outline-none backdrop-blur transition focus:border-teal-300/60 focus:bg-white/15"
           />
           {isFetching ? <Loader2 className="absolute right-4 top-1/2 size-4 -translate-y-1/2 animate-spin text-indigo-200" /> : null}
@@ -341,7 +376,7 @@ function TestPanel({ slug }: { slug: string }) {
               ))
             ) : (
               <p className="rounded-xl border border-amber-300/30 bg-amber-400/10 p-3 text-sm text-amber-100">
-                Nothing in the knowledge base matches. The assistant would hand this to your team.
+                {words.nothing}
               </p>
             )}
             {data.degraded ? (
@@ -356,16 +391,20 @@ function TestPanel({ slug }: { slug: string }) {
 function SourceEditor({
   slug,
   sourceKey,
+  starter,
   editable,
   existingKeys,
   onClose,
 }: {
   slug: string;
   sourceKey: string | "new" | null;
+  /** The ready-made start for a new one, if any. */
+  starter: Starter | null;
   editable: boolean;
   existingKeys: string[];
   onClose: () => void;
 }) {
+  const words = useWording();
   const isNew = sourceKey === "new";
   const { data: source, isPending } = useSource(slug, sourceKey && !isNew ? sourceKey : null);
   const [mode, setMode] = useState<"write" | "upload">("write");
@@ -374,13 +413,13 @@ function SourceEditor({
     <Sheet open={sourceKey !== null} onOpenChange={(open) => (open ? null : onClose())}>
       <SheetContent className="w-full gap-0 p-0 data-[side=right]:sm:max-w-xl">
         <SheetHeader className="border-b px-6 py-5">
-          <SheetTitle className="text-lg">{isNew ? "Add knowledge" : editable ? "Edit knowledge" : "Knowledge"}</SheetTitle>
+          <SheetTitle className="text-lg">{isNew ? (starter?.title ?? "Add knowledge") : editable ? "Edit knowledge" : "Knowledge"}</SheetTitle>
           <SheetDescription>
             {source?.file
               ? "An uploaded document. Replace the file to change what the assistant knows."
-              : "Write it the way you'd brief a new receptionist, or upload a PDF, Word or text file."}
+              : words.editorHint}
           </SheetDescription>
-          {isNew && editable ? (
+          {isNew && editable && !starter ? (
             <div className="mt-3 flex gap-1 rounded-xl bg-slate-100 p-1">
               {(
                 [
@@ -410,7 +449,7 @@ function SourceEditor({
             <Skeleton className="h-9" />
             <Skeleton className="h-64" />
           </div>
-        ) : isNew && mode === "upload" ? (
+        ) : isNew && mode === "upload" && !starter ? (
           <UploadForm slug={slug} replacing={null} onClose={onClose} />
         ) : source?.file ? (
           <DocumentView
@@ -423,14 +462,15 @@ function SourceEditor({
         ) : (
           // Keyed so each source (and each saved version) starts with fresh form state.
           <SourceForm
-            key={isNew ? "new" : `${sourceKey}:${source?.version}`}
+            key={isNew ? `new:${starter?.key ?? ""}` : `${sourceKey}:${source?.version}`}
             slug={slug}
             sourceKey={isNew ? null : sourceKey}
             initial={
               isNew || !source
-                ? { title: "", type: "faq", body: "", rebuilt: false }
+                ? { title: starter?.title ?? "", type: starter?.type ?? "faq", body: starter?.body ?? "", rebuilt: false }
                 : { title: source.title, type: source.type, body: source.body, rebuilt: source.bodySource === "chunks" }
             }
+            starter={isNew ? starter : null}
             detail={isNew ? null : (source ?? null)}
             editable={editable}
             existingKeys={existingKeys}
@@ -445,6 +485,7 @@ function SourceEditor({
 function SourceForm({
   slug,
   sourceKey,
+  starter,
   initial,
   detail,
   editable,
@@ -454,6 +495,7 @@ function SourceForm({
   slug: string;
   /** Null when adding a new source. */
   sourceKey: string | null;
+  starter: Starter | null;
   initial: { title: string; type: SourceType; body: string; rebuilt: boolean };
   /** The newest version, for its processing or failure state. */
   detail: KbSourceDetail | null;
@@ -465,13 +507,21 @@ function SourceForm({
   const [title, setTitle] = useState(initial.title);
   const [type, setType] = useState<SourceType>(initial.type);
   const [body, setBody] = useState(initial.body);
+  const words = useWording();
   const isNew = sourceKey === null;
+  // A question left without an answer would read as a fact to the assistant.
+  const unanswered = new Set(starter?.body.split("\n").map((line) => line.trim()));
+  const text = body
+    .split("\n")
+    .filter((line) => !line.trim() || !unanswered.has(line.trim()))
+    .join("\n")
+    .trim();
 
   function submit() {
-    let externalKey = sourceKey ?? keyFromTitle(title);
+    let externalKey = sourceKey ?? starter?.key ?? keyFromTitle(title);
     if (isNew && existingKeys.includes(externalKey)) externalKey = `${externalKey}-${Date.now().toString(36)}`;
     save.mutate(
-      { type, externalKey, title: title.trim(), body: body.trim() },
+      { type, externalKey, title: title.trim(), body: text },
       {
         onSuccess: (result) => {
           savedToast(result);
@@ -482,7 +532,7 @@ function SourceForm({
     );
   }
 
-  const valid = title.trim().length >= 3 && body.trim().length >= 20;
+  const valid = title.trim().length >= 3 && text.length >= 20;
 
   return (
     <>
@@ -494,7 +544,7 @@ function SourceForm({
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             disabled={!editable}
-            placeholder="e.g. Breakfast and dining hours"
+            placeholder={words.titlePlaceholder}
             className="field"
           />
         </label>
@@ -509,7 +559,7 @@ function SourceForm({
             onChange={(event) => setBody(event.target.value)}
             disabled={!editable}
             rows={16}
-            placeholder={"Breakfast is served 7:00–10:30 am in the Courtyard restaurant.\nIt's included in all room rates…"}
+            placeholder={words.contentPlaceholder}
             className="field"
           />
           {initial.rebuilt ? (
@@ -569,11 +619,14 @@ function CategoryPicker({
   onChange: (type: SourceType) => void;
   disabled?: boolean;
 }) {
+  const words = useWording();
+  // Keep showing a category this business is no longer offered.
+  const types = SOURCE_TYPES.filter((type) => !words.types || words.types.includes(type) || type === value);
   return (
     <div className="space-y-1.5">
       <span className="text-sm font-medium text-slate-700">Category</span>
       <div className="grid grid-cols-3 gap-2">
-        {SOURCE_TYPES.map((option) => {
+        {types.map((option) => {
           const meta = SOURCE_META[option];
           const Icon = meta.icon;
           return (
@@ -590,7 +643,7 @@ function CategoryPicker({
               )}
             >
               <Icon className="size-3.5 shrink-0" />
-              <span className="truncate">{meta.label}</span>
+              <span className="truncate">{words.labels[option] ?? meta.label}</span>
             </button>
           );
         })}
@@ -627,6 +680,7 @@ function UploadForm({
   onClose: () => void;
 }) {
   const { upload } = useSourceActions(slug);
+  const words = useWording();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState(replacing?.title ?? "");
@@ -720,14 +774,13 @@ function UploadForm({
           <input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="e.g. Room rates 2026"
+            placeholder={words.uploadPlaceholder}
             className="field"
           />
         </label>
         <CategoryPicker value={type} onChange={setType} />
         <p className="text-xs text-slate-500">
-          Headings and tables are kept, so each room&apos;s row stays with its name. Scanned PDFs (pictures of pages)
-          have no text to read; upload the original document instead.
+          {words.uploadHint} Scanned PDFs (pictures of pages) have no text to read; upload the original document instead.
         </p>
       </div>
       <div className="flex justify-end gap-2 border-t bg-slate-50/80 px-6 py-4">
