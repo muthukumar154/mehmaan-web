@@ -115,10 +115,10 @@ function WhatsAppCard({ slug, config }: { slug: string; config: HotelConfig }) {
       logo={<WhatsAppLogo className="size-6" />}
       description={`WhatsApp Cloud API: ${words.customers} chat with the ${words.one}'s number.`}
       connected={channels.whatsappEnabled && hasToken && Boolean(channels.whatsappPhoneNumberId)}
-      hasCredentials={hasToken && Boolean(channels.whatsappPhoneNumberId)}
+      hasCredentials={hasToken}
       enabled={draft.enabled}
       onEnabled={(enabled) => set({ enabled })}
-      steps="Token: Meta Business Suite → System users → Generate token (whatsapp_business_messaging, whatsapp_business_management). Ids: WhatsApp Manager → API setup."
+      steps="Token: Meta Business Suite → System users → Generate token (whatsapp_business_messaging, whatsapp_business_management). Both ids: Meta app → WhatsApp → API setup, under the From number."
       webhook={channels.webhooks.whatsapp}
       dirty={credentialsChanged || Object.keys(settings).length > 0}
       saving={save.pending}
@@ -128,10 +128,10 @@ function WhatsAppCard({ slug, config }: { slug: string; config: HotelConfig }) {
       tokenKey="whatsapp.token"
       hasToken={hasToken}
     >
-      <Field label="Phone number id" hint={`From API setup, not the phone number itself. Routes messages to this ${words.one}.`}>
+      <Field label="Phone number id" hint="Meta app → WhatsApp → API setup → Phone number ID. Not the phone number itself.">
         <MaskedInput mono numeric value={draft.phoneNumberId} onChange={(phoneNumberId) => set({ phoneNumberId })} />
       </Field>
-      <Field label="WhatsApp business account id" hint="Needed to subscribe the number to the app.">
+      <Field label="WhatsApp business account id" hint="On the same page: WhatsApp Business Account ID. Needed to receive messages.">
         <MaskedInput mono numeric value={draft.businessAccountId} onChange={(businessAccountId) => set({ businessAccountId })} />
       </Field>
       <Field label="Display name" hint="Shown in the inbox. Filled from Meta when empty.">
@@ -159,7 +159,12 @@ function InstagramCard({ slug, config }: { slug: string; config: HotelConfig }) 
   const set = (patch: Partial<typeof draft>) => setDraft({ ...draft, ...patch });
   const save = useSave(slug, "instagram", "Instagram", setChoices);
 
-  const credentialsChanged = Boolean(draft.token.trim()) || draft.accountId.trim() !== initial.accountId;
+  // A saved token without an account id (a settings save dropped it, or the
+  // token was stored before an account was picked) still needs one connect
+  // pass: the API finds the account from the saved token.
+  const needsAccount = hasToken && !channels.instagramAccountId;
+  const credentialsChanged =
+    needsAccount || Boolean(draft.token.trim()) || draft.accountId.trim() !== initial.accountId;
   const settings = changed({
     instagramEnabled: [draft.enabled, initial.enabled],
     instagramUsername: [draft.username.trim().replace(/^@/, "") || null, initial.username || null],
@@ -185,7 +190,7 @@ function InstagramCard({ slug, config }: { slug: string; config: HotelConfig }) 
       logo={<InstagramLogo className="size-6" />}
       description={`Instagram Direct messages to the ${words.one}'s professional account.`}
       connected={channels.instagramEnabled && hasToken && Boolean(channels.instagramAccountId)}
-      hasCredentials={hasToken && Boolean(channels.instagramAccountId)}
+      hasCredentials={hasToken}
       enabled={draft.enabled}
       onEnabled={(enabled) => set({ enabled })}
       steps={`Token: Meta app → Instagram → API setup with Instagram business login → Generate access token for the ${words.one}'s account. The account is found from the token.`}
@@ -259,6 +264,7 @@ function ChannelCard({
   logo: ReactNode;
   description: string;
   connected: boolean;
+  /** A token is saved, so the checklist can say what works and what is missing. */
   hasCredentials: boolean;
   enabled: boolean;
   onEnabled: (value: boolean) => void;
@@ -278,18 +284,24 @@ function ChannelCard({
   const status = useChannelConnection(slug, channel, hasCredentials);
   const { webhook: register } = useMetaConnect(slug, channel);
   // Meta stores the webhook URL; show what it has, else this server's own.
-  const savedWebhook = status.data?.checks.find((check) => check.key === "webhook")?.value ?? webhook;
+  const webhookCheck = status.data?.checks.find((check) => check.key === "webhook");
+  const savedWebhook = webhookCheck?.value ?? webhook;
   const [webhookDraft, setWebhookDraft] = useState<string | null>(null);
   const webhookValue = webhookDraft ?? savedWebhook;
   const webhookChanged = webhookDraft !== null && webhookDraft.trim() !== savedWebhook;
-  const anyDirty = dirty || webhookChanged;
+  // Meta has no app webhook yet (or it is inactive / missing fields): saving
+  // the URL shown registers this server's URL without having to edit the field.
+  const webhookNeedsRegister = webhookCheck !== undefined && webhookCheck.status !== "ok";
+  const saveWebhook = webhookChanged || webhookNeedsRegister;
+  const anyDirty = dirty || saveWebhook;
   const busy = saving || register.isPending;
 
   async function saveAll() {
     if (dirty && !(await onSave())) return;
-    if (!webhookChanged) return;
+    if (!saveWebhook) return;
     try {
-      const check = await register.mutateAsync(webhookDraft.trim());
+      // Without an edit, register this server's own URL (the URL Meta has may be stale).
+      const check = await register.mutateAsync(webhookDraft !== null ? webhookDraft.trim() : webhook);
       setWebhookDraft(null);
       toast[check.status === "ok" ? "success" : "warning"](`Webhook: ${check.detail}`);
     } catch (error) {
@@ -336,7 +348,7 @@ function ChannelCard({
           ) : null}
           <Button size="sm" onClick={() => void saveAll()} disabled={!anyDirty || busy}>
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : verifying || webhookChanged ? <Link2 className="size-3.5" /> : null}
-            {verifying || webhookChanged ? "Verify & save" : "Save"}
+            {verifying || saveWebhook ? "Verify & save" : "Save"}
           </Button>
         </div>
       </div>
