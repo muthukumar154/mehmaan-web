@@ -200,7 +200,27 @@ const keys = {
   list: (slug: string, filters: ProductFilters) => ["products", slug, "list", filters] as const,
   setup: (slug: string) => ["products", slug, "setup"] as const,
   codes: (slug: string) => ["products", slug, "codes"] as const,
+  searchStatus: (slug: string) => ["products", slug, "search-status"] as const,
 };
+
+/** How many products customers can find by what they describe. */
+export interface SearchStatus {
+  products: number;
+  ready: number;
+}
+
+/** Checked again every few seconds while products are still being updated. */
+export function useSearchStatus(slug: string) {
+  return useQuery({
+    queryKey: keys.searchStatus(slug),
+    queryFn: () => api<SearchStatus>(`/api/hotels/${slug}/products/search-status`),
+    refetchInterval: (query) => {
+      const status = query.state.data;
+      return status && status.ready < status.products ? 8_000 : false;
+    },
+    retry: false,
+  });
+}
 
 export function useProducts(slug: string, filters: ProductFilters, enabled = true) {
   return useQuery({
