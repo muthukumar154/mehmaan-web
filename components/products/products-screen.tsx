@@ -1,6 +1,19 @@
 "use client";
 
-import { Camera, FileSpreadsheet, ImageIcon, Images, Loader2, Pencil, Plus, Search, Shirt, Sparkles, Tags } from "lucide-react";
+import {
+  Camera,
+  FileSpreadsheet,
+  ImageIcon,
+  Images,
+  ImageUp,
+  Loader2,
+  Pencil,
+  Plus,
+  Search,
+  Shirt,
+  Sparkles,
+  Tags,
+} from "lucide-react";
 import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 import { toast } from "sonner";
@@ -29,6 +42,7 @@ import {
 import { cn } from "@/lib/utils";
 import { BulkPhotosSheet } from "./bulk-photos-sheet";
 import { FillDetailsSheet } from "./fill-details-sheet";
+import { FindByPhotoSheet } from "./find-by-photo-sheet";
 import { ImportSheet } from "./import-sheet";
 import { InstagramImportSheet } from "./instagram-import-sheet";
 import { ProductSheet } from "./product-sheet";
@@ -45,6 +59,9 @@ export function ProductsScreen() {
   const [addingPhotos, setAddingPhotos] = useState(false);
   const [fromInstagram, setFromInstagram] = useState(false);
   const [filling, setFilling] = useState(false);
+  const [findingByPhoto, setFindingByPhoto] = useState(false);
+  const searchStatus = useSearchStatus(shop.slug);
+  const photoSearch = Boolean(searchStatus.data?.photos?.enabled && searchStatus.data.photos.products);
   const [countingId, setCountingId] = useState<string | null>(null);
   const q = useDeferredValue(search);
   const { data, isPending, error } = useProducts(shop.slug, { ...filters, q });
@@ -133,6 +150,12 @@ export function ProductsScreen() {
             }}
           />
         </div>
+        {photoSearch ? (
+          <Button variant="outline" className="h-auto" onClick={() => setFindingByPhoto(true)}>
+            <ImageUp className="size-4" />
+            Find by photo
+          </Button>
+        ) : null}
         <select
           className="field w-auto!"
           aria-label="Type"
@@ -234,6 +257,7 @@ export function ProductsScreen() {
       {setup && filling ? (
         <FillDetailsSheet slug={shop.slug} setup={setup} products={products} onClose={() => setFilling(false)} />
       ) : null}
+      {findingByPhoto ? <FindByPhotoSheet slug={shop.slug} onClose={() => setFindingByPhoto(false)} /> : null}
       {setup && fromInstagram ? (
         <InstagramImportSheet slug={shop.slug} setup={setup} onClose={() => setFromInstagram(false)} />
       ) : null}
@@ -434,15 +458,30 @@ function SearchState({ slug }: { slug: string }) {
   const { data } = useSearchStatus(slug);
   if (!data?.products) return null;
   const updating = data.ready < data.products;
+  const photos = data.photos?.enabled && data.photos.products ? data.photos : null;
+  const photosUpdating = photos ? photos.ready < photos.products : false;
   return (
-    <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-      <Pill tone={updating ? "amber" : "emerald"}>
-        {updating ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
-        {updating ? "Updating search…" : "Search ready"}
-      </Pill>
-      {updating
-        ? `${data.ready} of ${data.products} products ready. Customers can still find them by name and code.`
-        : "Customers can find products by what they describe, like “something for a wedding”."}
-    </p>
+    <div className="space-y-1.5">
+      <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+        <Pill tone={updating ? "amber" : "emerald"}>
+          {updating ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
+          {updating ? "Updating search…" : "Search ready"}
+        </Pill>
+        {updating
+          ? `${data.ready} of ${data.products} products ready. Customers can still find them by name and code.`
+          : "Customers can find products by what they describe, like “something for a wedding”."}
+      </p>
+      {photos ? (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+          <Pill tone={photosUpdating ? "amber" : "emerald"}>
+            {photosUpdating ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
+            {photosUpdating ? "Reading photos…" : "Photo search ready"}
+          </Pill>
+          {photosUpdating
+            ? `${photos.ready} of ${photos.products} products' photos ready for photo search.`
+            : "Customers can send a photo or screenshot and get the matching product."}
+        </p>
+      ) : null}
+    </div>
   );
 }

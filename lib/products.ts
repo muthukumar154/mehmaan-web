@@ -203,11 +203,16 @@ const keys = {
   searchStatus: (slug: string) => ["products", slug, "search-status"] as const,
 };
 
-/** How many products customers can find by what they describe. */
+/** How many products customers can find by what they describe, and by a photo. */
 export interface SearchStatus {
   products: number;
   ready: number;
+  /** Search by photo. Off when the server has no photo reader. */
+  photos?: { enabled: boolean; products: number; ready: number };
 }
+
+const photosUpdating = (status: SearchStatus) =>
+  Boolean(status.photos?.enabled && status.photos.ready < status.photos.products);
 
 /** Checked again every few seconds while products are still being updated. */
 export function useSearchStatus(slug: string) {
@@ -216,7 +221,7 @@ export function useSearchStatus(slug: string) {
     queryFn: () => api<SearchStatus>(`/api/hotels/${slug}/products/search-status`),
     refetchInterval: (query) => {
       const status = query.state.data;
-      return status && status.ready < status.products ? 8_000 : false;
+      return status && (status.ready < status.products || photosUpdating(status)) ? 8_000 : false;
     },
     retry: false,
   });
@@ -352,6 +357,29 @@ export async function uploadProductPhoto(slug: string, file: File): Promise<Prod
       // Headers are ASCII only.
       "x-filename": `${file.name.replace(/\.[^.]+$/, "").replace(/[^\w.-]+/g, "-").slice(0, 80) || "photo"}.jpg`,
     },
+  });
+}
+
+/** A product like the photo: `same` is the one a customer would be shown alone. */
+export interface PhotoFind {
+  match: "sure" | "similar" | "none";
+  items: Array<{
+    id: string;
+    code: string;
+    name: string;
+    photoUrl: string | null;
+    score: number;
+    closeness: "same" | "similar" | "far";
+  }>;
+}
+
+/** The shop's products most like a photo, as a customer's photo is matched. Nothing is saved. */
+export async function findByPhoto(slug: string, file: File): Promise<PhotoFind> {
+  const photo = await shrinkPhoto(file);
+  return api<PhotoFind>(`/api/hotels/${slug}/products/search-by-photo`, {
+    method: "POST",
+    body: photo,
+    headers: { "content-type": "image/jpeg" },
   });
 }
 
