@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Inbox, Plug, Ruler, Shield, Shirt, Store } from "lucide-react";
+import { BookOpen, Inbox, Plug, Ruler, Shield, Shirt, ShoppingBag, Store } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useMemo, type ReactNode } from "react";
 import { Frame, FrameSkeleton, Sidebar, type NavGroup } from "@/components/shell/frame";
@@ -8,6 +8,7 @@ import { HotelContext } from "@/components/shell/hotel-context";
 import { EmptyState } from "@/components/shell/page";
 import { useStoredHotel } from "@/lib/hotel-store";
 import { meFor } from "@/lib/industry";
+import { useOrders } from "@/lib/orders";
 import { useMe } from "@/lib/queries";
 import { useHotelEvents } from "@/lib/realtime";
 import type { Me } from "@/lib/types";
@@ -70,13 +71,15 @@ function ShopSidebar({
 }) {
   const overview = useOverview(shop?.slug ?? "");
   const waiting = overview.data?.conversations.waitingHuman ?? 0;
-  /** Orders join the first group when their screen exists. */
+  const orders = useOrders(shop?.slug ?? "", "requested", Boolean(shop));
+  const ordersWaiting = orders.data?.counts.requested ?? 0;
   const groups: NavGroup[] = shop
     ? [
         {
           label: "Workspace",
           items: [
             { href: "/inbox", label: "Inbox", icon: Inbox, badge: { count: waiting, urgent: true } },
+            { href: "/orders", label: "Orders", icon: ShoppingBag, badge: { count: ordersWaiting, urgent: true } },
             { href: "/products", label: "Products", icon: Shirt },
             { href: "/size-charts", label: "Size charts", icon: Ruler },
           ],
