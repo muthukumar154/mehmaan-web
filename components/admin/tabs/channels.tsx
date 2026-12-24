@@ -18,12 +18,15 @@ import {
   type HotelConfig,
   type MetaChannel,
   type SecretKey,
+  type WebhookField,
 } from "@/lib/admin";
 import { cn } from "@/lib/utils";
 import { Field, ToggleRow } from "../form";
 import { RevealDialog, REVEAL_SECONDS } from "../secret-row";
 import { EncryptionWarning } from "./booking";
 import { useBusinessWords } from "../scope";
+import { useHotel } from "@/components/shell/hotel-context";
+import { industryOf } from "@/lib/industry";
 
 /**
  * One card per channel; every setting appears once. Save stores the plain
@@ -292,7 +295,24 @@ function ChannelCard({
   // Meta has no app webhook yet (or it is inactive / missing fields): saving
   // the URL shown registers this server's URL without having to edit the field.
   const webhookNeedsRegister = webhookCheck !== undefined && webhookCheck.status !== "ok";
-  const saveWebhook = webhookChanged || webhookNeedsRegister;
+  // Which events Meta sends. Ticked from what Meta has saved, else the defaults.
+  const { hotel } = useHotel();
+  const shop = industryOf(hotel) === "retail";
+  const savedFields = webhookCheck?.fields ?? null;
+  // Every event Meta offers, plus any saved there that this list does not know.
+  const eventChoices = [
+    ...WEBHOOK_EVENTS[channel],
+    ...(savedFields ?? [])
+      .filter((field) => !WEBHOOK_EVENTS[channel].some((event) => event.field === field))
+      .map((field) => ({ field, label: field, hint: "Turned on in Meta's dashboard." }) as WebhookEvent),
+  ];
+  const usedHere = (event: WebhookEvent) => event.used === true || (event.used === "shop" && shop);
+  const defaults = eventChoices.filter(usedHere).map((event) => event.field);
+  const [fieldsDraft, setFieldsDraft] = useState<WebhookField[] | null>(null);
+  const ticked = fieldsDraft ?? (savedFields?.length ? (savedFields as WebhookField[]) : defaults);
+  const fieldsChanged =
+    fieldsDraft !== null && [...fieldsDraft].sort().join() !== [...(savedFields ?? [])].sort().join();
+  const saveWebhook = webhookChanged || webhookNeedsRegister || fieldsChanged;
   const anyDirty = dirty || saveWebhook;
   const busy = saving || register.isPending;
 
@@ -301,8 +321,12 @@ function ChannelCard({
     if (!saveWebhook) return;
     try {
       // Without an edit, register this server's own URL (the URL Meta has may be stale).
-      const check = await register.mutateAsync(webhookDraft !== null ? webhookDraft.trim() : webhook);
+      const check = await register.mutateAsync({
+        callbackUrl: webhookDraft !== null ? webhookDraft.trim() : webhook,
+        fields: ticked,
+      });
       setWebhookDraft(null);
+      setFieldsDraft(null);
       toast[check.status === "ok" ? "success" : "warning"](`Webhook: ${check.detail}`);
     } catch (error) {
       toast.error((error as Error).message);
@@ -335,6 +359,7 @@ function ChannelCard({
               onClick={() => {
                 onReset();
                 setWebhookDraft(null);
+                setFieldsDraft(null);
               }}
             >
               Discard
@@ -383,10 +408,144 @@ function ChannelCard({
             onChange={(event) => setWebhookDraft(event.target.value)}
           />
         </Field>
+        <fieldset className="mt-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <legend className="text-xs font-medium text-slate-700">Events Meta sends</legend>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Saved with the webhook, for every {words.one} on this Meta app. Press Verify &amp; save after a change.
+                If Meta refuses an event (a missing permission), only the ones the assistant needs are saved.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy || eventChoices.every((event) => ticked.includes(event.field))}
+              onClick={() => setFieldsDraft(eventChoices.map((event) => event.field))}
+            >
+              Tick all
+            </Button>
+          </div>
+          {[
+            { title: "Used by the assistant", events: eventChoices.filter(usedHere), folded: false },
+            {
+              title: "Other events (delivered to the webhook, not answered)",
+              events: eventChoices.filter((event) => !usedHere(event)),
+              folded: true,
+            },
+          ].map((group) => (
+            <details key={group.title} className="mt-3" open={!group.folded || undefined}>
+              <summary
+                className={cn(
+                  "text-[11px] font-medium uppercase tracking-wide text-slate-400",
+                  group.folded ? "cursor-pointer select-none hover:text-slate-600" : "pointer-events-none list-none",
+                )}
+              >
+                {group.title}
+                {group.folded
+                  ? ` · ${group.events.filter((event) => ticked.includes(event.field)).length} of ${group.events.length} on`
+                  : null}
+              </summary>
+              <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+                {group.events.map((event) => {
+                  const on = event.field === "messages" || ticked.includes(event.field);
+                  return (
+                    <label key={event.field} className="flex items-start gap-2.5 text-sm">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 size-4 accent-indigo-600"
+                        checked={on}
+                        disabled={event.field === "messages" || busy}
+                        onChange={() =>
+                          setFieldsDraft(
+                            on ? ticked.filter((field) => field !== event.field) : [...ticked, event.field],
+                          )
+                        }
+                      />
+                      <span>
+                        <span className="font-medium text-slate-800">{event.label}</span>{" "}
+                        <code className="text-[11px] text-slate-400">{event.field}</code>
+                        <span className="block text-xs text-slate-500">{event.hint}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </details>
+          ))}
+        </fieldset>
       </div>
     </Panel>
   );
 }
+
+type WebhookEvent = {
+  field: WebhookField;
+  label: string;
+  hint: string;
+  /** The assistant acts on it: always, or for shops only. */
+  used?: true | "shop";
+};
+
+/** Every event Meta offers for each app webhook, as its App Dashboard lists them. */
+const WEBHOOK_EVENTS: Record<MetaChannel, WebhookEvent[]> = {
+  whatsapp: [
+    { field: "messages", label: "Messages", hint: "Chats and delivery receipts. Always on: without them nothing reaches the assistant.", used: true },
+    { field: "calls", label: "Calls", hint: "WhatsApp voice calls to the number." },
+    { field: "message_echoes", label: "Message echoes", hint: "Copies of messages the business sends from another app." },
+    { field: "smb_message_echoes", label: "Business app echoes", hint: "Messages sent from the WhatsApp Business app on a shared number." },
+    { field: "messaging_handovers", label: "Handovers", hint: "A chat passed between apps sharing the number." },
+    { field: "standby", label: "Standby", hint: "Messages while another app owns the chat." },
+    { field: "flows", label: "Flows", hint: "WhatsApp Flows status and health." },
+    { field: "user_preferences", label: "Customer preferences", hint: "A customer stopping or resuming marketing messages." },
+    { field: "tracking_events", label: "Tracking events", hint: "Clicks on links in sent messages." },
+    { field: "automatic_events", label: "Automatic events", hint: "Purchases and leads Meta detects in chats from Click to WhatsApp ads." },
+    { field: "payment_events", label: "Payment events", hint: "Payments made through WhatsApp Pay." },
+    { field: "payment_configuration_update", label: "Payment setup", hint: "Changes to the payment configuration." },
+    { field: "message_template_status_update", label: "Template status", hint: "A message template approved, rejected or paused." },
+    { field: "message_template_quality_update", label: "Template quality", hint: "A template's quality rating changing." },
+    { field: "message_template_components_update", label: "Template edits", hint: "A template's text, buttons or media changing." },
+    { field: "message_template_optimization_spec_update", label: "Template optimisation", hint: "Meta's optimisation settings for a template." },
+    { field: "template_category_update", label: "Template category", hint: "Meta moving a template to another category." },
+    { field: "template_correct_category_detection", label: "Template category check", hint: "Meta detecting a template's correct category." },
+    { field: "account_alerts", label: "Account alerts", hint: "Messaging limit, business profile and official account changes." },
+    { field: "account_update", label: "Account update", hint: "Changes to the WhatsApp Business Account, such as bans or verification." },
+    { field: "account_review_update", label: "Account review", hint: "The result of Meta's review of the account." },
+    { field: "account_settings_update", label: "Account settings", hint: "Changes to the account's settings." },
+    { field: "business_capability_update", label: "Business limits", hint: "Changes to messaging and phone number limits." },
+    { field: "business_status_update", label: "Business status", hint: "Changes to the business's status with Meta." },
+    { field: "business_username_updates", label: "Business username", hint: "Changes to the business's WhatsApp username." },
+    { field: "phone_number_name_update", label: "Display name", hint: "The number's display name approved or rejected." },
+    { field: "phone_number_quality_update", label: "Number quality", hint: "Changes to the number's quality rating and throughput." },
+    { field: "security", label: "Security", hint: "Changes to the number's security settings, such as two-step verification." },
+    { field: "group_lifecycle_update", label: "Groups created", hint: "Groups created or deleted." },
+    { field: "group_participants_update", label: "Group members", hint: "People joining or leaving a group." },
+    { field: "group_settings_update", label: "Group settings", hint: "A group's name, picture or settings changing." },
+    { field: "group_status_update", label: "Group status", hint: "A group suspended or restored." },
+    { field: "history", label: "Chat history", hint: "Past chats synced when a WhatsApp Business app number is onboarded." },
+    { field: "smb_app_state_sync", label: "Contact sync", hint: "Contacts synced from an onboarded WhatsApp Business app." },
+    { field: "partner_solutions", label: "Partner solutions", hint: "Changes to a Multi-Partner Solution." },
+  ],
+  instagram: [
+    { field: "messages", label: "Messages", hint: "Direct messages. Always on: without them nothing reaches the assistant.", used: true },
+    {
+      field: "messaging_postbacks",
+      label: "Button taps",
+      hint: "Taps on the buttons under product and room cards (Order, Sizes, Book now). Without it, those taps do nothing.",
+      used: true,
+    },
+    { field: "comments", label: "Comments", hint: "Comments on your posts, answered by DM. Needs instagram_manage_comments.", used: "shop" },
+    { field: "message_reactions", label: "Reactions", hint: "A customer reacting to a message with an emoji." },
+    { field: "message_edit", label: "Edits", hint: "A customer editing a message they sent." },
+    { field: "messaging_seen", label: "Seen receipts", hint: "When a customer has read a message." },
+    { field: "messaging_referral", label: "Referrals", hint: "A customer arriving from an ad or an ig.me link." },
+    { field: "messaging_handover", label: "Handovers", hint: "A chat passed between apps on the account." },
+    { field: "standby", label: "Standby", hint: "Messages while another app owns the chat." },
+    { field: "mentions", label: "Mentions", hint: "The account mentioned in a caption or a comment. Needs instagram_manage_comments." },
+    { field: "live_comments", label: "Live comments", hint: "Comments during an Instagram Live. Needs instagram_manage_comments." },
+    { field: "story_insights", label: "Story insights", hint: "Story metrics after a story expires. Needs instagram_manage_insights." },
+  ],
+};
 
 function ConnectionStatus({
   hasCredentials,
