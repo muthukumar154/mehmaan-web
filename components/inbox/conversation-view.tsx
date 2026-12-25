@@ -1,6 +1,17 @@
 "use client";
 
-import { Bot, CalendarCheck, CheckCircle2, Hand, Loader2, ShoppingBag, UserCheck, UserMinus } from "lucide-react";
+import {
+  Bot,
+  CalendarCheck,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  Hand,
+  Loader2,
+  ShoppingBag,
+  UserCheck,
+  UserMinus,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -79,6 +90,7 @@ function Loaded({ slug, conversation, userId }: { slug: string; conversation: Co
           <div className="text-xs text-muted-foreground">
             {handle(conversation.contact, conversation.channelUserId, conversation.channel)}
           </div>
+          {conversation.trace ? <TraceSession trace={conversation.trace} /> : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
@@ -299,5 +311,42 @@ function OrderBar({ slug, conversationId }: { slug: string; conversationId: stri
       </span>
       <span className="ml-auto shrink-0 text-xs font-medium text-indigo-600">Open orders</span>
     </Link>
+  );
+}
+
+/** Platform admins: the chat's Langfuse session, to copy or open. */
+function TraceSession({ trace }: { trace: NonNullable<ConversationDetail["trace"]> }) {
+  const copyId = () =>
+    navigator.clipboard
+      .writeText(trace.sessionId)
+      .then(() => toast.success(copy.conversation.traceCopied))
+      .catch(() => toast.error(copy.conversation.traceCopy));
+  return (
+    <div className="mt-0.5 flex max-w-full items-center gap-1.5 text-[11px] text-muted-foreground">
+      <span className="shrink-0">{copy.conversation.traceSession}:</span>
+      <code className="truncate font-mono" title={trace.sessionId}>
+        {trace.sessionId}
+      </code>
+      <button
+        type="button"
+        onClick={copyId}
+        title={copy.conversation.traceCopy}
+        aria-label={copy.conversation.traceCopy}
+        className="shrink-0 rounded p-0.5 hover:bg-slate-100 hover:text-slate-700"
+      >
+        <Copy className="size-3" />
+      </button>
+      {trace.url ? (
+        <a
+          href={trace.url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex shrink-0 items-center gap-0.5 font-medium text-indigo-600 hover:underline"
+        >
+          {copy.conversation.traceOpen}
+          <ExternalLink className="size-3" />
+        </a>
+      ) : null}
+    </div>
   );
 }
