@@ -1,14 +1,15 @@
 "use client";
 
-import { BookOpen, Inbox, Plug, Ruler, Shield, Shirt, ShoppingBag, Store } from "lucide-react";
+import { BookOpen, Inbox, Megaphone, Plug, Ruler, Shield, Shirt, ShoppingBag, Store } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useMemo, type ReactNode } from "react";
 import { Frame, FrameSkeleton, Sidebar, type NavGroup } from "@/components/shell/frame";
 import { HotelContext } from "@/components/shell/hotel-context";
-import { EmptyState } from "@/components/shell/page";
+import { canManage, EmptyState } from "@/components/shell/page";
 import { useStoredHotel } from "@/lib/hotel-store";
 import { meFor } from "@/lib/industry";
 import { useOrders } from "@/lib/orders";
+import { usePosts } from "@/lib/posts";
 import { useMe } from "@/lib/queries";
 import { useHotelEvents } from "@/lib/realtime";
 import type { Me } from "@/lib/types";
@@ -73,6 +74,10 @@ function ShopSidebar({
   const waiting = overview.data?.conversations.waitingHuman ?? 0;
   const orders = useOrders(shop?.slug ?? "", "requested", Boolean(shop));
   const ordersWaiting = orders.data?.counts.requested ?? 0;
+  // Only owners post; staff get no Posts item and no request for it.
+  const owner = canManage(shop?.role);
+  const posts = usePosts(shop?.slug ?? "", "scheduled", Boolean(shop) && owner);
+  const failedPosts = posts.data?.counts.failedUnseen ?? 0;
   const groups: NavGroup[] = shop
     ? [
         {
@@ -82,6 +87,9 @@ function ShopSidebar({
             { href: "/orders", label: "Orders", icon: ShoppingBag, badge: { count: ordersWaiting, urgent: true } },
             { href: "/products", label: "Products", icon: Shirt },
             { href: "/size-charts", label: "Size charts", icon: Ruler },
+            ...(owner
+              ? [{ href: "/posts", label: "Posts", icon: Megaphone, badge: { count: failedPosts, urgent: true } }]
+              : []),
           ],
         },
         {
