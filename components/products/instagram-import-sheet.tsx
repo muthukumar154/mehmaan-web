@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Camera, Check, ExternalLink, ImageOff, Loader2, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ToggleRow } from "@/components/admin/form";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,14 @@ const TITLES: Record<Step, string> = {
 };
 /** Posts read at the same time. */
 const PARALLEL = 3;
+/** Roughly how long one post takes to read (copy the photos, then AI), for the wait shown. */
+const SECONDS_PER_POST = 5;
+
+/** "about 10 seconds" / "about 2 minutes" for the posts still to read. */
+function timeLeft(left: number): string {
+  const seconds = Math.max(SECONDS_PER_POST, Math.ceil(left / PARALLEL) * SECONDS_PER_POST);
+  return seconds < 90 ? `about ${seconds} seconds left` : `about ${Math.round(seconds / 60)} minutes left`;
+}
 /** Mirrors PRODUCT_LIMITS.photos in the API. */
 const MAX_PHOTOS = 8;
 
@@ -78,17 +86,23 @@ export function InstagramImportSheet({
   slug,
   setup,
   onClose,
+  startWith,
+  onSaved,
 }: {
   slug: string;
   setup: ProductSetup;
   onClose: () => void;
+  /** One post to read straight away (from the Posts page), skipping the grid. */
+  startWith?: string;
+  /** What was saved, e.g. so the Posts page can show the new product. */
+  onSaved?: (results: InstagramSaveResult[]) => void;
 }) {
   const instagram = useInstagramActions(slug);
   const actions = useProductActions(slug);
   const codes = useProductCodes(slug).data ?? [];
   const typeOptions = byGroup(setup.types.filter((type) => type.enabled));
 
-  const [step, setStep] = useState<Step>("posts");
+  const [step, setStep] = useState<Step>(startWith ? "reading" : "posts");
   const feed = useInfiniteQuery({
     queryKey: ["products", slug, "instagram", "posts"],
     queryFn: ({ pageParam }) => instagram.posts(pageParam),
@@ -101,7 +115,7 @@ export function InstagramImportSheet({
   const posts: InstagramPostSummary[] = feed.data?.pages.flatMap((page) => page.posts) ?? [];
   const loading = feed.isFetching;
   const loadError = feed.error?.message ?? null;
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>(startWith ? [startWith] : []);
   const [useAi, setUseAi] = useState(true);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [readFailures, setReadFailures] = useState<Array<{ mediaId: string; reason: string }>>([]);
@@ -119,10 +133,8 @@ export function InstagramImportSheet({
     });
   }
 
-  async function readAll() {
-    setStep("reading");
-    setReadCount(0);
-    const queue = [...selected];
+  async function read(ids: string[]) {
+    const queue = [...ids];
     const drafts = new Map<string, InstagramDraft>();
     const failures: Array<{ mediaId: string; reason: string }> = [];
     const worker = async () => {
@@ -137,10 +149,25 @@ export function InstagramImportSheet({
     };
     await Promise.all(Array.from({ length: PARALLEL }, worker));
     // In the order the owner sees them in the grid.
-    setEntries(selected.flatMap((id) => (drafts.has(id) ? [entryOf(drafts.get(id) as InstagramDraft)] : [])));
+    setEntries(ids.flatMap((id) => (drafts.has(id) ? [entryOf(drafts.get(id) as InstagramDraft)] : [])));
     setReadFailures(failures);
     setStep("review");
   }
+
+  async function readAll() {
+    setStep("reading");
+    setReadCount(0);
+    await read(selected);
+  }
+
+  // Opened for one post: read it at once (once, even when React runs effects twice).
+  const started = useRef(false);
+  useEffect(() => {
+    if (!startWith || started.current) return;
+    started.current = true;
+    void read([startWith]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once for the post it opened with
+  }, [startWith]);
 
   function change(index: number, patch: Partial<Entry> | ((entry: Entry) => Partial<Entry>)) {
     setEntries((now) =>
@@ -226,6 +253,7 @@ export function InstagramImportSheet({
       const saved = await instagram.save({ create, link });
       setResults(saved.results);
       setStep("done");
+      onSaved?.(saved.results);
     } catch (error) {
       toast.error((error as Error).message);
       setStep("review");
@@ -338,6 +366,7 @@ export function InstagramImportSheet({
                   </div>
                   <p className="text-sm text-slate-600">
                     {readCount} of {count(selected.length, "post")}
+                    {readCount < selected.length ? ` · ${timeLeft(selected.length - readCount)}` : ""}
                   </p>
                 </>
               ) : (

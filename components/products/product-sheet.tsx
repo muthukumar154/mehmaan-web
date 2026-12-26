@@ -44,11 +44,20 @@ export function ProductSheet({
   setup,
   product,
   onClose,
+  startPhotos,
+  fillOnOpen = false,
+  onSaved,
 }: {
   slug: string;
   setup: ProductSetup;
   product: Product | null;
   onClose: () => void;
+  /** A new product's first photos (e.g. the photo being posted to Instagram). */
+  startPhotos?: ProductPhoto[];
+  /** Run "Fill from photo" once as the form opens. */
+  fillOnOpen?: boolean;
+  /** Called with the saved product, before the form closes. */
+  onSaved?: (product: Product) => void;
 }) {
   // A product keeps its type after the shop stopped offering it.
   const offered = setup.types.filter((option) => option.enabled || option.id === product?.type);
@@ -59,7 +68,7 @@ export function ProductSheet({
   const [typePicked, setTypePicked] = useState(product !== null);
   /** Filled from a photo and not looked at yet: "name", "description", a detail's key… */
   const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set());
-  const [photos, setPhotos] = useState<ProductPhoto[]>(product?.photos ?? []);
+  const [photos, setPhotos] = useState<ProductPhoto[]>(product?.photos ?? startPhotos ?? []);
   const [uploading, setUploading] = useState(false);
   const [name, setName] = useState(product?.name ?? "");
   const [price, setPrice] = useState(paiseToRupees(product?.price));
@@ -227,6 +236,19 @@ export function ProductSheet({
     apply.current = applyDetails;
   });
 
+  // Opened with a photo to read: fill the form once (even when React runs effects twice).
+  const fill = useRef(fillFromPhotos);
+  useEffect(() => {
+    fill.current = fillFromPhotos;
+  });
+  const filled = useRef(false);
+  useEffect(() => {
+    if (!fillOnOpen || filled.current || !photos.length) return;
+    filled.current = true;
+    fill.current();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the photos it opened with
+  }, [fillOnOpen]);
+
   async function addPhotos(files: File[]) {
     const room = setup.limits.photos - photos.length;
     if (files.length > room) toast.error(`A product can have ${setup.limits.photos} photos.`);
@@ -293,6 +315,7 @@ export function ProductSheet({
     const done = {
       onSuccess: (saved: Product) => {
         toast.success(product ? `${saved.code} saved` : `Added as ${saved.code}`);
+        onSaved?.(saved);
         onClose();
       },
       onError: (error: Error) => toast.error(error.message),
@@ -348,7 +371,9 @@ export function ProductSheet({
                 {actions.readPhotos.isPending ? "Looking at the photo…" : "Fill from photo"}
               </Button>
               <p className="min-w-40 flex-1 text-xs text-slate-500">
-                AI fills the empty fields it can see. Not the price, sizes or fabric.
+                {actions.readPhotos.isPending
+                  ? "This takes about 5 seconds."
+                  : "AI fills the empty fields it can see. Not the price, sizes or fabric."}
               </p>
             </div>
           ) : null}
