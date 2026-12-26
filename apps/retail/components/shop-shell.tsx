@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Inbox, Megaphone, Plug, Ruler, Shield, Shirt, ShoppingBag, Store } from "lucide-react";
+import { BookOpen, Inbox, Megaphone, Plug, Ruler, Settings, Shield, Shirt, ShoppingBag, Store } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useMemo, type ReactNode } from "react";
 import { Frame, FrameSkeleton, Sidebar, type NavGroup } from "@/components/shell/frame";
@@ -97,6 +97,7 @@ function ShopSidebar({
           items: [
             { href: "/shop-info", label: "Shop info", icon: BookOpen },
             { href: "/channels", label: "Channels", icon: Plug },
+            { href: "/settings", label: "Settings", icon: Settings },
           ],
         },
       ]

@@ -1,8 +1,20 @@
-import { AlertCircle, CalendarCheck, Check, CheckCheck, CheckCircle2, Clock, FileText, Utensils, Video } from "lucide-react";
+import {
+  AlertCircle,
+  CalendarCheck,
+  Check,
+  CheckCheck,
+  CheckCircle2,
+  Clock,
+  FileText,
+  PhoneIncoming,
+  Utensils,
+  Video,
+} from "lucide-react";
 import { channelLabel, copy } from "@/lib/copy";
 import { messageTime } from "@/lib/format";
 import type { Message } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { readCallEntry, type CallEntry } from "@/lib/voice";
 
 function DeliveryIcon({ status }: { status: string | undefined }) {
   switch (status) {
@@ -38,6 +50,8 @@ export function MessageBubble({ message }: { message: Message }) {
       </div>
     );
   }
+  const call = message.type === "call" ? readCallEntry(message.payload) : null;
+  if (call) return <CallCard call={call} text={message.text} createdAt={message.createdAt} />;
   const inbound = message.direction === "inbound";
   const staff = message.role === "staff";
   const source = message.payload?.source;
@@ -282,6 +296,66 @@ function FormCard({ form, createdAt }: { form: BookingFormPayload; createdAt: st
         ))}
       </dl>
       <div className="px-3.5 pb-2 text-right text-[10px] text-muted-foreground">{messageTime(createdAt)}</div>
+    </div>
+  );
+}
+
+/** A WhatsApp call the AI answered: what came of it, and the transcript. */
+function CallCard({ call, text, createdAt }: { call: CallEntry; text: string | null; createdAt: string }) {
+  return (
+    <div className="flex justify-start">
+      <div className="w-full max-w-[75%] rounded-2xl rounded-bl-md border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5 text-sm shadow-xs">
+        <div className="flex items-center gap-2 font-medium text-emerald-900">
+          <PhoneIncoming className="size-4" aria-hidden />
+          {text?.replace(/^📞\s*/u, "") || "WhatsApp call"}
+          <span className="ml-auto text-[10px] font-normal text-muted-foreground">{messageTime(createdAt)}</span>
+        </div>
+        <p className="mt-0.5 text-xs text-emerald-800/80">Answered by the AI assistant</p>
+        {call.orderCode || call.handOff || call.productCodes.length ? (
+          <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+            {call.orderCode ? (
+              <span className="rounded-full bg-white px-2 py-0.5 font-medium text-indigo-700 ring-1 ring-indigo-200">
+                Order {call.orderCode}
+              </span>
+            ) : null}
+            {call.handOff ? (
+              <span className="rounded-full bg-white px-2 py-0.5 text-amber-800 ring-1 ring-amber-200">
+                Needs you: {call.handOff}
+              </span>
+            ) : null}
+            {call.productCodes.map((code) => (
+              <span key={code} className="rounded-full bg-white px-2 py-0.5 text-slate-600 ring-1 ring-slate-200">
+                {code}
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {call.transcript.length ? (
+          <details className="group mt-2">
+            <summary className="cursor-pointer text-xs font-medium text-emerald-800 select-none">
+              <span className="group-open:hidden">Show transcript ({call.transcript.length} lines)</span>
+              <span className="hidden group-open:inline">Hide transcript</span>
+            </summary>
+            <ol className="mt-2 space-y-1.5 border-t border-emerald-200/70 pt-2">
+              {call.transcript.map((line, index) => (
+                <li key={index} className="leading-relaxed">
+                  <span
+                    className={cn(
+                      "mr-1.5 text-[11px] font-semibold uppercase tracking-wide",
+                      line.who === "caller" ? "text-slate-500" : "text-emerald-700",
+                    )}
+                  >
+                    {line.who === "caller" ? "Caller" : "AI"}
+                  </span>
+                  <span className="text-slate-800">{line.text}</span>
+                </li>
+              ))}
+            </ol>
+          </details>
+        ) : (
+          <p className="mt-2 text-xs text-muted-foreground">No transcript.</p>
+        )}
+      </div>
     </div>
   );
 }

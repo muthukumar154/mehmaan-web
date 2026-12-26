@@ -7,9 +7,19 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { shortTime } from "@/lib/format";
 import { useChannels } from "@/lib/workspace";
 import { MetaAppPanel } from "./meta-app-panel";
+import { VoiceCallsPanel } from "./voice-calls-panel";
 
 /** Channel health, and the Meta app for those who may change it. */
-export function Channels({ slug, editable }: { slug: string; editable: boolean }) {
+export function Channels({
+  slug,
+  editable,
+  voice = false,
+}: {
+  slug: string;
+  editable: boolean;
+  /** Shops: WhatsApp calls answered by the AI voice agent. */
+  voice?: boolean;
+}) {
   const { data, isPending } = useChannels(slug);
   if (isPending || !data) return <Skeleton className="h-64 rounded-2xl" />;
 
@@ -40,6 +50,11 @@ export function Channels({ slug, editable }: { slug: string; editable: boolean }
         detail={data.instagram.username ? `@${data.instagram.username}` : null}
         footnote={igExpiry ?? (data.instagram.credentials ? "Token stored" : "No access token yet")}
       />
+      {voice && data.whatsapp.enabled && data.whatsapp.credentials ? (
+        <div className="md:col-span-2">
+          <VoiceCallsPanel slug={slug} editable={editable} />
+        </div>
+      ) : null}
       <div className="rounded-2xl border border-dashed border-slate-300 bg-white/50 p-5 md:col-span-2">
         <p className="text-sm font-medium text-slate-700">Connecting a channel</p>
         <p className="mt-1 text-sm text-slate-500">
