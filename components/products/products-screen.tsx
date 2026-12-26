@@ -459,7 +459,8 @@ function SearchState({ slug }: { slug: string }) {
   if (!data?.products) return null;
   const updating = data.ready < data.products;
   const photos = data.photos?.enabled && data.photos.products ? data.photos : null;
-  const photosUpdating = photos ? photos.ready < photos.products : false;
+  const photosOffline = photos?.online === false;
+  const photosUpdating = photos && !photosOffline ? photos.ready < photos.products : false;
   return (
     <div className="space-y-1.5">
       <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
@@ -471,7 +472,13 @@ function SearchState({ slug }: { slug: string }) {
           ? `${data.ready} of ${data.products} products ready. Customers can still find them by name and code.`
           : "Customers can find products by what they describe, like “something for a wedding”."}
       </p>
-      {photos ? (
+      {photos && photosOffline ? (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+          <Pill tone="rose">Photo search offline</Pill>
+          The photo reader is not answering. Customers who send a photo are asked for the
+          product code until it is back; new photos are read then.
+        </p>
+      ) : photos ? (
         <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
           <Pill tone={photosUpdating ? "amber" : "emerald"}>
             {photosUpdating ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
