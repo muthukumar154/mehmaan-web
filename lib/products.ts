@@ -208,7 +208,8 @@ export interface SearchStatus {
   products: number;
   ready: number;
   /** Search by photo. Off when the server has no photo reader. */
-  photos?: { enabled: boolean; products: number; ready: number };
+  /** `online`: the photo reader answers now (older servers leave it out). */
+  photos?: { enabled: boolean; online?: boolean; products: number; ready: number };
 }
 
 const photosUpdating = (status: SearchStatus) =>
