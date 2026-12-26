@@ -141,7 +141,17 @@ function SaveBar({ dirty, saving, onSave }: { dirty: boolean; saving: boolean; o
   );
 }
 
-function ProfileForm({ settings, editable }: { settings: HotelSettings; editable: boolean }) {
+export function ProfileForm({
+  settings,
+  editable,
+  noun = "Hotel",
+}: {
+  settings: HotelSettings;
+  editable: boolean;
+  /** "Shop" on the shop site. */
+  noun?: "Hotel" | "Shop";
+}) {
+  const visitor = noun === "Shop" ? "customer" : "guest";
   const save = useSaveSettings(settings.slug);
   const initial = {
     name: settings.name,
@@ -175,9 +185,9 @@ function ProfileForm({ settings, editable }: { settings: HotelSettings; editable
 
   return (
     <div className="space-y-6">
-      <Panel title="Hotel details" description="Shown to guests and used by the assistant.">
+      <Panel title={`${noun} details`} description={`Shown to ${visitor}s and used by the assistant.`}>
         <fieldset disabled={!editable} className="grid gap-4 p-5 sm:grid-cols-2">
-          <Field label="Hotel name">
+          <Field label={`${noun} name`}>
             <input className="field" value={form.name} onChange={set("name")} />
           </Field>
           <Field label="Time zone" hint="Used for hours and 'today'.">
@@ -200,7 +210,7 @@ function ProfileForm({ settings, editable }: { settings: HotelSettings; editable
           </Field>
         </fieldset>
       </Panel>
-      <Panel title="Contact" description="The assistant shares these when a guest needs to reach you directly.">
+      <Panel title="Contact" description={`The assistant shares these when a ${visitor} needs to reach you directly.`}>
         <fieldset disabled={!editable} className="grid gap-4 p-5 sm:grid-cols-2">
           <Field label="Phone">
             <input className="field" value={form.phone} onChange={set("phone")} />
@@ -208,7 +218,7 @@ function ProfileForm({ settings, editable }: { settings: HotelSettings; editable
           <Field label="WhatsApp">
             <input className="field" value={form.whatsapp} onChange={set("whatsapp")} />
           </Field>
-          <Field label="Email">
+          <Field label="Email" hint="New orders and calls that need you are emailed here.">
             <input className="field" type="email" value={form.email} onChange={set("email")} />
           </Field>
           <Field label="Website">
@@ -350,7 +360,7 @@ function ToggleRow({
   );
 }
 
-function Team({ slug, editable }: { slug: string; editable: boolean }) {
+export function Team({ slug, editable, noun = "Hotel" }: { slug: string; editable: boolean; noun?: "Hotel" | "Shop" }) {
   const { me } = useHotel();
   const { data, isPending } = useMembers(slug);
   const { add, remove } = useMemberActions(slug);
@@ -383,7 +393,7 @@ function Team({ slug, editable }: { slug: string; editable: boolean }) {
 
   return (
     <div className="space-y-6">
-      <Panel title="Team members" description="Owners manage settings and knowledge; staff answer guests.">
+      <Panel title="Team members" description={`Owners manage settings and knowledge; staff answer ${noun === "Shop" ? "customers" : "guests"}.`}>
         {isPending ? (
           <div className="space-y-2 p-5">
             <Skeleton className="h-12" />

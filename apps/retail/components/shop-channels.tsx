@@ -9,7 +9,7 @@ export function ShopChannels() {
   return (
     <PageBody>
       <PageHeader title="Channels" description={`Connect WhatsApp and Instagram to ${shop.name}.`} />
-      <Channels slug={shop.slug} editable={canManage(shop.role)} />
+      <Channels slug={shop.slug} editable={canManage(shop.role)} voice />
     </PageBody>
   );
 }
