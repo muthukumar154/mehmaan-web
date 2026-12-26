@@ -10,6 +10,7 @@ const EVENTS = [
   "message.updated",
   "conversation.updated",
   "reservation.updated",
+  "order.updated",
 ] as const;
 
 /**
@@ -37,6 +38,7 @@ export function useHotelEvents(slug: string | null): { connected: boolean } {
       void client.invalidateQueries({ queryKey: ["overview", slug] });
       void client.invalidateQueries({ queryKey: ["leads", slug] });
       void client.invalidateQueries({ queryKey: ["reservations", slug] });
+      void client.invalidateQueries({ queryKey: ["orders", slug] });
       if (conversationId) {
         void client.invalidateQueries({ queryKey: keys.conversation(slug, conversationId) });
       }

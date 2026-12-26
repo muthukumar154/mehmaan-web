@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, CalendarCheck, CheckCircle2, Hand, Loader2, UserCheck, UserMinus } from "lucide-react";
+import { Bot, CalendarCheck, CheckCircle2, Hand, Loader2, ShoppingBag, UserCheck, UserMinus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { copy } from "@/lib/copy";
 import { displayName, handle, windowLeft } from "@/lib/format";
 import { industryOf } from "@/lib/industry";
+import { useConversationOrders } from "@/lib/orders";
+import { money } from "@/lib/reservations";
 import { useAssign, useConversation, useOlderMessages, useResolve, useResume } from "@/lib/queries";
 import type { ConversationDetail } from "@/lib/types";
 import { ChannelBadge } from "./channel-badge";
@@ -156,6 +158,7 @@ function Loaded({ slug, conversation, userId }: { slug: string; conversation: Co
       </header>
 
       <StayBar conversation={conversation} />
+      {shop ? <OrderBar slug={slug} conversationId={conversation.id} /> : null}
       {conversation.status === "waiting_human" && conversation.handoff?.reason === "automatic_replies" ? (
         <p className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
           {copy.conversation.looksAutomated}
@@ -259,5 +262,42 @@ function StayBar({ conversation }: { conversation: ConversationDetail }) {
         {copy.conversation.viewEnquiries}
       </Link>
     </div>
+  );
+}
+
+const ORDER_LABEL: Record<string, string> = {
+  requested: "waiting for you",
+  confirmed: "confirmed",
+  rejected: "rejected",
+  expired: "expired",
+  cancelled: "cancelled",
+  completed: "completed",
+};
+
+/** The customer's latest order, if they sent one, with a link to it. */
+function OrderBar({ slug, conversationId }: { slug: string; conversationId: string }) {
+  const { data } = useConversationOrders(slug, conversationId);
+  const order = data?.orders[0];
+  if (!order) return null;
+  const waiting = order.status === "requested";
+  // What the shop kept, once it decided.
+  const items = order.items.filter((item) => (item.confirmedQuantity ?? item.quantity) > 0).length;
+  return (
+    <Link
+      href="/orders"
+      className={
+        waiting
+          ? "flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 hover:bg-amber-100/70"
+          : "flex items-center gap-2 border-b bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+      }
+    >
+      <ShoppingBag className="size-4 shrink-0" />
+      <span className="min-w-0 truncate">
+        Order <span className="font-medium">{order.code}</span> · {items} item
+        {items === 1 ? "" : "s"} · {money(order.total)} · {ORDER_LABEL[order.status] ?? order.status}
+        {order.paidAt ? " · paid" : ""}
+      </span>
+      <span className="ml-auto shrink-0 text-xs font-medium text-indigo-600">Open orders</span>
+    </Link>
   );
 }

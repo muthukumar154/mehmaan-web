@@ -165,6 +165,8 @@ export interface ConnectionCheck {
   detail: string;
   /** Webhook check: the callback URL Meta has registered. */
   value?: string | null;
+  /** Webhook check: the events the app webhook is subscribed to. */
+  fields?: string[];
 }
 
 export interface ChannelConnection {
@@ -185,6 +187,10 @@ export function useChannelConnection(slug: string, channel: MetaChannel, enabled
   });
 }
 
+/** Events an app webhook can be subscribed to from the dashboard. */
+/** A Meta webhook field name, such as "messages" or "messaging_postbacks". */
+export type WebhookField = string;
+
 export function useMetaConnect(slug: string, channel: MetaChannel) {
   const client = useQueryClient();
   const base = `/api/admin/hotels/${slug}/channels/${channel}`;
@@ -203,7 +209,8 @@ export function useMetaConnect(slug: string, channel: MetaChannel) {
       },
     }),
     webhook: useMutation({
-      mutationFn: (callbackUrl: string | null) => post<ConnectionCheck>(`${base}/webhook`, { callbackUrl }),
+      mutationFn: ({ callbackUrl, fields }: { callbackUrl: string | null; fields?: WebhookField[] }) =>
+        post<ConnectionCheck>(`${base}/webhook`, { callbackUrl, ...(fields ? { fields } : {}) }),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: ["admin", "hotel", slug, "connection", channel] });
         refresh();

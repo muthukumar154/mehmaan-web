@@ -20,6 +20,7 @@ import {
   useProductActions,
   useProducts,
   useProductSetup,
+  useSearchStatus,
   type Product,
   type ProductFilters,
   type StockChange,
@@ -114,6 +115,8 @@ export function ProductsScreen() {
           ) : null
         }
       />
+
+      {data?.shopTotal ? <SearchState slug={shop.slug} /> : null}
 
       <div className="flex flex-wrap gap-2">
         <div className="relative min-w-52 flex-1">
@@ -423,5 +426,23 @@ function StockRow({ slug, productId, variant }: { slug: string; productId: strin
         onCheckedChange={(inStock) => stock.change({ variantId: variant.id, inStock })}
       />
     </li>
+  );
+}
+
+/** Whether customers can already find new and changed products by what they describe. */
+function SearchState({ slug }: { slug: string }) {
+  const { data } = useSearchStatus(slug);
+  if (!data?.products) return null;
+  const updating = data.ready < data.products;
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+      <Pill tone={updating ? "amber" : "emerald"}>
+        {updating ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
+        {updating ? "Updating search…" : "Search ready"}
+      </Pill>
+      {updating
+        ? `${data.ready} of ${data.products} products ready. Customers can still find them by name and code.`
+        : "Customers can find products by what they describe, like “something for a wedding”."}
+    </p>
   );
 }
