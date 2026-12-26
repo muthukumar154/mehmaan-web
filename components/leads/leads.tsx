@@ -144,7 +144,7 @@ export function Leads() {
                     <td className="px-5 py-3.5 text-right">
                       {lead.conversationId ? (
                         <Link
-                          href={`/inbox?c=${lead.conversationId}`}
+                          href={`/inbox/${lead.conversationId}`}
                           className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-indigo-600 hover:bg-indigo-50"
                         >
                           <MessageSquareText className="size-3.5" />

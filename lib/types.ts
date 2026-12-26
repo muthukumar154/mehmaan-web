@@ -132,6 +132,8 @@ export interface ConversationContext {
 export interface ConversationDetail extends ConversationSummary {
   messages: Message[];
   context?: ConversationContext | null;
+  /** Platform admins only: where this chat's turns are in Langfuse. */
+  trace?: { sessionId: string; url: string | null };
 }
 
 export type InboxFilter = "all" | "needs_human" | "mine" | "unassigned" | "resolved";

@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, MessagesSquare } from "lucide-react";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import { useHotel } from "@/components/shell/hotel-context";
 import { copy } from "@/lib/copy";
 import { useConversations } from "@/lib/queries";
@@ -10,15 +10,39 @@ import { cn } from "@/lib/utils";
 import { ConversationList } from "./conversation-list";
 import { ConversationView } from "./conversation-view";
 
-export function Inbox() {
+/** The conversation a URL opens: /inbox/<id>, or the older /inbox?c=<id>. */
+function idFromUrl(): string | null {
+  if (typeof window === "undefined") return null;
+  const match = /^\/inbox\/([^/?#]+)/.exec(window.location.pathname);
+  return match ? decodeURIComponent(match[1]) : new URLSearchParams(window.location.search).get("c");
+}
+
+const inboxPath = (id: string | null) => (id ? `/inbox/${encodeURIComponent(id)}` : "/inbox");
+
+/** `initialId`: the conversation in the URL (/inbox/<id>). */
+export function Inbox({ initialId = null }: { initialId?: string | null } = {}) {
   const { me, hotel, live: connected } = useHotel();
   const [filter, setFilter] = useState<InboxFilter>("all");
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
-  // A deep link (e.g. from Leads) opens one conversation: /inbox?c=<id>.
-  const [selectedId, setSelectedId] = useState<string | null>(() =>
-    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("c"),
-  );
+  // Each conversation has its own address, /inbox/<id>, so it can be shared,
+  // reloaded and reached with Back.
+  const [selectedId, setSelectedId] = useState<string | null>(() => initialId ?? idFromUrl());
+  const select = (id: string | null) => {
+    setSelectedId(id);
+    if (window.location.pathname !== inboxPath(id)) window.history.pushState(null, "", inboxPath(id));
+  };
+
+  useEffect(() => {
+    // An old /inbox?c=<id> link: show the conversation's own address instead.
+    const opened = idFromUrl();
+    if (opened && window.location.pathname !== inboxPath(opened)) {
+      window.history.replaceState(null, "", inboxPath(opened));
+    }
+    const back = () => setSelectedId(idFromUrl());
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
 
   const list = useConversations(hotel.slug, filter, deferredSearch);
 
@@ -57,7 +81,7 @@ export function Inbox() {
             search={search}
             onSearch={setSearch}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            onSelect={select}
             userId={me.user.id}
           />
         </div>
@@ -69,7 +93,7 @@ export function Inbox() {
             <button
               type="button"
               className="flex items-center gap-1 border-b bg-white px-3 py-2.5 text-sm font-medium text-indigo-700 lg:hidden"
-              onClick={() => setSelectedId(null)}
+              onClick={() => select(null)}
             >
               <ChevronLeft className="size-4" />
               {copy.inbox.back}

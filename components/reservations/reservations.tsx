@@ -291,7 +291,7 @@ function Detail({
           {r.guest.email ? <p className="text-xs text-slate-500">{r.guest.email}</p> : null}
           {r.conversationId ? (
             <Link
-              href={`/inbox?c=${r.conversationId}`}
+              href={`/inbox/${r.conversationId}`}
               className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 hover:underline"
             >
               <MessageSquareText className="size-3.5" /> Open chat
