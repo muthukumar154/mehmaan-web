@@ -117,4 +117,63 @@ export const WORDING: Record<Industry, Wording> = {
       },
     ],
   },
+  realty: {
+    title: "Business info",
+    description:
+      "Your office address and hours, brokerage, documents, home loans and how site visits work. The assistant answers these only from what's here. Prices and availability come from Listings.",
+    customers: "Customers",
+    empty: "Start with one of the topics above. Until then the assistant says your team will get back to them.",
+    editorHint: "Write it the way you'd explain it to a buyer or tenant, or upload a PDF, Word or text file.",
+    contentPlaceholder: "Our brokerage is one month's rent for rentals and 1% for sales.\nNo brokerage on builder projects…",
+    titlePlaceholder: "e.g. Brokerage and charges",
+    uploadPlaceholder: "e.g. Project brochure",
+    uploadHint: "Headings and tables are kept.",
+    test: {
+      title: "Test it like a customer",
+      description: "Type a question and see what the assistant would use to answer.",
+      placeholder: "e.g. Brokerage evlo? Do you help with home loans?",
+      nothing: "Nothing here matches. The assistant would say your team will get back to them.",
+    },
+    notices: {
+      description: "Temporary facts that come before everything else, like an office holiday or a launch offer.",
+      titlePlaceholder: "e.g. Office closed for Diwali",
+      bodyLabel: "What customers should be told",
+      bodyPlaceholder: "Our office is closed for Diwali. Site visits resume on Monday.",
+      timezone: "the business's timezone",
+    },
+    types: ["policies", "faq", "location", "profile", "other"],
+    labels: { profile: "About the business", location: "Office address and hours" },
+    starters: [
+      {
+        key: "brokerage",
+        title: "Brokerage and charges",
+        type: "policies",
+        body: "Brokerage for rentals: \nBrokerage for sales: \nBuilder projects: \nWhen it is paid: ",
+      },
+      {
+        key: "site-visit",
+        title: "Site visits",
+        type: "policies",
+        body: "How to book a visit: \nDays and times: \nIs there a charge: \nWho comes along: ",
+      },
+      {
+        key: "documents",
+        title: "Documents and verification",
+        type: "policies",
+        body: "Documents for tenants: \nDocuments for buyers: \nRental agreement: \nPolice verification: ",
+      },
+      {
+        key: "loans",
+        title: "Home loans",
+        type: "faq",
+        body: "Do you help with loans: \nPartner banks: \nTypical approval time: ",
+      },
+      {
+        key: "office",
+        title: "Office address and hours",
+        type: "location",
+        body: "Address: \nOpen days: \nOpening hours: \nPhone: ",
+      },
+    ],
+  },
 };

@@ -323,7 +323,7 @@ export function useProductActions(slug: string) {
 const LONGEST_SIDE = 1_600;
 
 /** Phone photos are often over the 5 MB limit; this also drops their location data. */
-async function shrinkPhoto(file: File): Promise<Blob> {
+export async function shrinkPhoto(file: File): Promise<Blob> {
   const image = await createImageBitmap(file).catch(() => {
     throw new Error(`${file.name} can't be opened. Use a JPEG or PNG photo.`);
   });

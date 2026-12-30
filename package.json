@@ -7,10 +7,13 @@
     "build": "next build",
     "start": "next start -p 3001",
     "dev:retail": "next dev apps/retail -p 3003",
+    "dev:realty": "next dev apps/realty -p 3004",
     "build:retail": "next build apps/retail",
+    "build:realty": "next build apps/realty",
     "start:retail": "next start apps/retail -p 3003",
+    "start:realty": "next start apps/realty -p 3004",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/retail"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/retail && tsc --noEmit -p apps/realty"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

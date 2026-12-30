@@ -83,6 +83,7 @@ interface ChatResponse {
 const SUGGESTIONS: Record<Industry, string[]> = {
   hotel: ["Is breakfast included?", "What time is check-in?", "Do you have parking?"],
   retail: ["Is COD available?", "How long does delivery take?", "Can I exchange?"],
+  realty: ["2BHK for rent near me?", "Plots under 40 lakh?", "Do you help with home loans?"],
 };
 
 function storage(): Storage | null {

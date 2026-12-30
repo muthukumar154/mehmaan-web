@@ -14,6 +14,8 @@ export interface ShopPost {
   id: string;
   status: PostStatus;
   product: { id: string; code: string; name: string } | null;
+  /** Real estate: the listing the post shows. */
+  listing?: { id: string; code: string; title: string } | null;
   imageUrl: string;
   caption: string;
   scheduledFor: string;
@@ -71,6 +73,8 @@ export interface PostList {
 export interface NewPost {
   /** Null: a plain photo post (an offer, new arrivals, a greeting). */
   productId: string | null;
+  /** Real estate: the listing the post shows. */
+  listingId?: string | null;
   imageFileId: string;
   caption: string;
   /** ISO time; null posts now. */
@@ -168,8 +172,10 @@ export function usePostActions(slug: string) {
       onSuccess: refresh,
     }),
     caption: useMutation({
-      /** From a product's facts, or from an uploaded photo when there is no product. */
-      mutationFn: (input: ({ productId: string } | { imageFileId: string }) & { lang: CaptionLang | null }) =>
+      /** From a product's or a listing's facts, or from an uploaded photo. */
+      mutationFn: (
+        input: ({ productId: string } | { listingId: string } | { imageFileId: string }) & { lang: CaptionLang | null },
+      ) =>
         post<{ caption: string; lang: CaptionLang }>(`${base}/caption`, input),
     }),
     saveSettings: useMutation({

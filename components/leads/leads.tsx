@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { shortTime } from "@/lib/format";
 import { LEAD_STATUSES, useLeads, useUpdateLead, type LeadStatus } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
-import { LEAD_STATUS_LABEL, LeadStatusPill, leadName } from "./lead-bits";
+import { LEAD_STATUS_LABEL, LeadStatusPill, leadName, phoneText } from "./lead-bits";
 
 function SourceLogo({ source }: { source: string }) {
   if (source === "whatsapp") return <WhatsAppLogo className="size-4" />;
@@ -106,7 +106,7 @@ export function Leads() {
                         <div className="min-w-0">
                           <p className="truncate font-medium text-slate-900">{leadName(lead)}</p>
                           <p className="truncate text-xs text-slate-500">
-                            {[lead.phone ? `+${lead.phone}` : null, lead.username ? `@${lead.username}` : null, lead.email]
+                            {[lead.phone ? phoneText(lead.phone) : null, lead.username ? `@${lead.username}` : null, lead.email]
                               .filter(Boolean)
                               .join(" · ") || "No contact details"}
                           </p>

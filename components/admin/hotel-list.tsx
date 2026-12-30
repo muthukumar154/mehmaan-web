@@ -120,6 +120,7 @@ function HotelList({ selected }: { selected: string | null }) {
                       <span className="flex items-center gap-2">
                         <span className="truncate text-sm font-medium text-slate-900">{hotel.name}</span>
                         {!industry && industryOf(hotel) === "retail" ? <Pill tone="amber">Shop</Pill> : null}
+                        {!industry && industryOf(hotel) === "realty" ? <Pill tone="teal">Real estate</Pill> : null}
                       </span>
                       <span className="block truncate font-mono text-[11px] text-slate-500">{hotel.slug}</span>
                     </span>
