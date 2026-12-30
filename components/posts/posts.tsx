@@ -378,7 +378,7 @@ function MakeProduct({
   );
 }
 
-function EditPost({ slug, post, onDone }: { slug: string; post: ShopPost; onDone: () => void }) {
+export function EditPost({ slug, post, onDone }: { slug: string; post: ShopPost; onDone: () => void }) {
   const actions = usePostActions(slug);
   const [caption, setCaption] = useState(post.caption);
   const [at, setAt] = useState(() => localValue(post.scheduledFor));
@@ -414,7 +414,7 @@ function EditPost({ slug, post, onDone }: { slug: string; post: ShopPost; onDone
   );
 }
 
-function SettingsPanel({ slug, settings, onDone }: { slug: string; settings: PostSettings; onDone: () => void }) {
+export function SettingsPanel({ slug, settings, onDone }: { slug: string; settings: PostSettings; onDone: () => void }) {
   const actions = usePostActions(slug);
   const [hashtags, setHashtags] = useState(settings.hashtags.join(" "));
   const [phone, setPhone] = useState(settings.alertPhone ?? "");

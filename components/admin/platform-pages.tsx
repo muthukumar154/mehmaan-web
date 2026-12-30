@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
 import { shortTime } from "@/lib/format";
 import type { Industry } from "@/lib/industry";
+import { slugify, slugTyping } from "@/lib/slug";
 import {
   useAdminActions,
   useDemoRequests,
@@ -250,21 +251,15 @@ export function CreateHotel({ open, onClose }: { open: boolean; onClose: () => v
   const [slugTouched, setSlugTouched] = useState(false);
   const [needsPassword, setNeedsPassword] = useState(false);
 
-  const noun = form.industry === "retail" ? "Shop" : "Hotel";
+  const noun = form.industry === "retail" ? "Shop" : form.industry === "realty" ? "Business" : "Hotel";
 
-  const slugify = (value: string) =>
-    value
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 50);
 
   function submit() {
     createHotel.mutate(
       {
         industry: form.industry,
         name: form.name,
-        slug: form.slug,
+        slug: slugify(form.slug),
         city: form.city || undefined,
         timezone: form.timezone,
         owner: { email: form.email, name: form.ownerName || undefined, password: form.password || undefined },
@@ -272,7 +267,7 @@ export function CreateHotel({ open, onClose }: { open: boolean; onClose: () => v
       {
         onSuccess: (result) => {
           toast.success(result.createdAccount ? `${noun} and owner account created` : `${noun} created`);
-          const slug = form.slug;
+          const slug = slugify(form.slug);
           setForm(empty);
           setSlugTouched(false);
           setNeedsPassword(false);
@@ -307,6 +302,7 @@ export function CreateHotel({ open, onClose }: { open: boolean; onClose: () => v
               >
                 <option value="hotel">Hotel</option>
                 <option value="retail">Shop (retail)</option>
+                <option value="realty">Real estate</option>
               </select>
               <span className="block text-xs text-slate-500">This can&apos;t be changed later.</span>
             </label>
@@ -328,7 +324,7 @@ export function CreateHotel({ open, onClose }: { open: boolean; onClose: () => v
               value={form.slug}
               onChange={(event) => {
                 setSlugTouched(true);
-                setForm({ ...form, slug: slugify(event.target.value) });
+                setForm({ ...form, slug: slugTyping(event.target.value) });
               }}
             />
           </label>

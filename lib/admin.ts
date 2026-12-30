@@ -135,6 +135,15 @@ export function useConfigActions(slug: string) {
       mutationFn: (key: SecretKey) => send<HotelConfig>("DELETE", `${base}/secrets/${key}`),
       onSuccess,
     }),
+    // The address changes, so the result is cached under the new slug.
+    slug: useMutation({
+      mutationFn: (slug: string) => send<HotelConfig>("PATCH", `${base}/slug`, { slug }),
+      onSuccess: (config: HotelConfig) => {
+        client.setQueryData(keys.config(config.hotel.slug), config);
+        void client.invalidateQueries({ queryKey: ["admin"] });
+        void client.invalidateQueries({ queryKey: ["me"] });
+      },
+    }),
     status: useMutation({
       mutationFn: (status: "active" | "paused") => send<HotelConfig>("PATCH", `${base}/status`, { status }),
       onSuccess: (config: HotelConfig) => {

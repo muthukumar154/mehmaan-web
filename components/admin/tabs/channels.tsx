@@ -286,12 +286,14 @@ function ChannelCard({
   const words = useBusinessWords();
   const status = useChannelConnection(slug, channel, hasCredentials);
   const { webhook: register } = useMetaConnect(slug, channel);
-  // Meta stores the webhook URL; show what it has, else this server's own.
+  // The server builds this business's URL (tunnel locally, server URL in production,
+  // plus the slug). Meta may still have another one saved for the app.
   const webhookCheck = status.data?.checks.find((check) => check.key === "webhook");
-  const savedWebhook = webhookCheck?.value ?? webhook;
+  const metaWebhook = webhookCheck?.value ?? null;
   const [webhookDraft, setWebhookDraft] = useState<string | null>(null);
-  const webhookValue = webhookDraft ?? savedWebhook;
-  const webhookChanged = webhookDraft !== null && webhookDraft.trim() !== savedWebhook;
+  const webhookValue = webhookDraft ?? webhook;
+  const webhookChanged = webhookDraft !== null && webhookDraft.trim() !== webhook;
+  const metaElsewhere = metaWebhook !== null && metaWebhook !== webhook;
   // Meta has no app webhook yet (or it is inactive / missing fields): saving
   // the URL shown registers this server's URL without having to edit the field.
   const webhookNeedsRegister = webhookCheck !== undefined && webhookCheck.status !== "ok";
@@ -312,7 +314,7 @@ function ChannelCard({
   const ticked = fieldsDraft ?? (savedFields?.length ? (savedFields as WebhookField[]) : defaults);
   const fieldsChanged =
     fieldsDraft !== null && [...fieldsDraft].sort().join() !== [...(savedFields ?? [])].sort().join();
-  const saveWebhook = webhookChanged || webhookNeedsRegister || fieldsChanged;
+  const saveWebhook = webhookChanged || webhookNeedsRegister || fieldsChanged || metaElsewhere;
   const anyDirty = dirty || saveWebhook;
   const busy = saving || register.isPending;
 
@@ -398,7 +400,7 @@ function ChannelCard({
       <div className="border-t border-slate-100 p-5">
         <Field
           label="Webhook URL"
-          hint={`Where Meta delivers ${words.customer} messages. Shared by every ${words.one} on this Meta app. A bare tunnel URL is fine: the path is added. Saving checks the URL answers, then registers it with Meta.`}
+          hint={`Made for this ${words.one} by the server: the ngrok tunnel when run locally, the server's address when deployed, ending in its slug. Meta keeps one webhook per app, shared by every ${words.one} on it; messages still reach the right one. Saving checks the URL answers, then registers it with Meta.`}
         >
           <input
             className="field font-mono text-xs"
@@ -408,6 +410,12 @@ function ChannelCard({
             onChange={(event) => setWebhookDraft(event.target.value)}
           />
         </Field>
+        {metaElsewhere ? (
+          <p className="mt-2 text-xs text-amber-700">
+            Meta currently delivers to <span className="font-mono break-all">{metaWebhook}</span>. Press Verify &amp; save
+            to switch it to the address above.
+          </p>
+        ) : null}
         <fieldset className="mt-4">
           <div className="flex items-start justify-between gap-3">
             <div>

@@ -27,9 +27,10 @@ export function OverviewTab({ config, onOpenTab }: { config: HotelConfig; onOpen
   const { hotel, agent, booking, channels } = config;
   const overview = useAdminOverview();
   const words = useBusinessWords();
-  const shop = industryOf(hotel) === "retail";
+  const kind = industryOf(hotel);
+  const shop = kind === "retail";
   // Djubo is a hotel booking system.
-  const secrets = config.secrets.filter((secret) => !shop || !secret.key.startsWith("djubo."));
+  const secrets = config.secrets.filter((secret) => kind === "hotel" || !secret.key.startsWith("djubo."));
   const products = useProducts(hotel.slug, { q: "", type: "", stock: "", page: 1 }, shop).data?.shopTotal;
   const row = overview.data?.hotels.find((candidate) => candidate.slug === hotel.slug);
   const enabledAgents = Object.values(agent.specialists).filter((specialist) => specialist.enabled).length;
@@ -74,7 +75,8 @@ export function OverviewTab({ config, onOpenTab }: { config: HotelConfig; onOpen
     },
   ];
   const checks: Check[] = [
-    ...(shop ? shopChecks : hotelChecks),
+    // Real estate has no agent or booking setup here; its listings live in its own app.
+    ...(shop ? shopChecks : kind === "hotel" ? hotelChecks : []),
     {
       icon: Plug,
       title: "Channels",
@@ -99,7 +101,7 @@ export function OverviewTab({ config, onOpenTab }: { config: HotelConfig; onOpen
         <StatCard label="Conversations" value={row?.conversations ?? "–"} icon={MessagesSquare} tone="violet" />
         <StatCard label="Team members" value={row?.members ?? "–"} icon={Users} tone="teal" />
         <StatCard
-          label={shop ? "Shop info" : "Knowledge base"}
+          label={shop ? "Shop info" : kind === "realty" ? "Business info" : "Knowledge base"}
           value={`v${hotel.kbVersion}`}
           hint={hotel.lastIngestedAt ? `Updated ${shortTime(hotel.lastIngestedAt)}` : "Nothing ingested yet"}
           icon={CalendarCheck}

@@ -149,9 +149,9 @@ export function ProfileForm({
   settings: HotelSettings;
   editable: boolean;
   /** "Shop" on the shop site. */
-  noun?: "Hotel" | "Shop";
+  noun?: "Hotel" | "Shop" | "Business";
 }) {
-  const visitor = noun === "Shop" ? "customer" : "guest";
+  const visitor = noun === "Hotel" ? "guest" : "customer";
   const save = useSaveSettings(settings.slug);
   const initial = {
     name: settings.name,
@@ -360,7 +360,15 @@ function ToggleRow({
   );
 }
 
-export function Team({ slug, editable, noun = "Hotel" }: { slug: string; editable: boolean; noun?: "Hotel" | "Shop" }) {
+export function Team({
+  slug,
+  editable,
+  noun = "Hotel",
+}: {
+  slug: string;
+  editable: boolean;
+  noun?: "Hotel" | "Shop" | "Business";
+}) {
   const { me } = useHotel();
   const { data, isPending } = useMembers(slug);
   const { add, remove } = useMemberActions(slug);
@@ -393,7 +401,7 @@ export function Team({ slug, editable, noun = "Hotel" }: { slug: string; editabl
 
   return (
     <div className="space-y-6">
-      <Panel title="Team members" description={`Owners manage settings and knowledge; staff answer ${noun === "Shop" ? "customers" : "guests"}.`}>
+      <Panel title="Team members" description={`Owners manage settings and knowledge; staff answer ${noun === "Hotel" ? "guests" : "customers"}.`}>
         {isPending ? (
           <div className="space-y-2 p-5">
             <Skeleton className="h-12" />

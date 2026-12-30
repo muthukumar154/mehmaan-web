@@ -35,6 +35,7 @@ import { initials } from "@/lib/format";
 import { industryOf, type Industry } from "@/lib/industry";
 import { useMe } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { ChangeSlug } from "./change-slug";
 import { useAdminScope, useScopeWords } from "./scope";
 import { ActivityTab } from "./tabs/activity";
 import { AgentTab } from "./tabs/agent";
@@ -90,7 +91,9 @@ export function NoHotelSelected() {
         description={
           industry === "retail"
             ? "Pick a shop from the list to manage its products, size charts, shop info, channels and team."
-            : "Pick a hotel from the list to configure its agent, booking provider, channels and team."
+            : industry === "realty"
+              ? "Pick a business from the list to manage its channels and team."
+              : "Pick a hotel from the list to configure its agent, booking provider, channels and team."
         }
       />
     </div>
@@ -249,9 +252,10 @@ function Header({ config }: { config: HotelConfig }) {
               {hotel.status}
             </Pill>
             {!industry && industryOf(hotel) === "retail" ? <Pill tone="amber">Shop</Pill> : null}
+            {!industry && industryOf(hotel) === "realty" ? <Pill tone="teal">Real estate</Pill> : null}
             {config.agent.orchestrator ? <Pill tone="violet">Specialist agents</Pill> : null}
           </div>
-          <p className="mt-0.5 font-mono text-xs text-slate-500">{hotel.slug}</p>
+          <ChangeSlug config={config} />
           <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-600">
             {facts
               .filter((fact) => fact.value)

@@ -25,6 +25,7 @@ export function useAdminScope(): AdminScope {
 const WORDS = {
   hotel: { one: "hotel", One: "Hotel", Many: "Hotels", customers: "guests", customer: "guest" },
   retail: { one: "shop", One: "Shop", Many: "Shops", customers: "customers", customer: "customer" },
+  realty: { one: "business", One: "Business", Many: "Businesses", customers: "customers", customer: "customer" },
 };
 
 /** Words for lists and pages that aren't about one business. */

@@ -17,11 +17,35 @@ export interface Lead {
   source: string;
   status: LeadStatus;
   intent: string | null;
+  /** Real estate: what the customer is looking for (money in paise). */
+  requirement: LeadRequirement | null;
+  listingCodes: string[];
+  callback: { requested: boolean; at: string; count: number; note: string | null } | null;
+  /** The team member's user id; null when nobody has it yet. */
+  assignedTo: string | null;
+  qualifiedAt: string | null;
   lastActivityAt: string;
   createdAt: string;
 }
+
+export interface LeadRequirement {
+  deal: "sale" | "rent" | null;
+  kinds: string[];
+  bhk: number[];
+  budgetMin: number | null;
+  budgetMax: number | null;
+  areaSqft: number | null;
+  localities: string[];
+  near: string | null;
+  timeline: "now" | "3_months" | "6_months" | "later" | null;
+  loan: "yes" | "no" | null;
+  purpose: "self" | "investment" | null;
+}
+
 export const LEAD_STATUSES = ["new", "contacted", "booked", "lost"] as const;
-export type LeadStatus = (typeof LEAD_STATUSES)[number];
+/** Real estate ends in a deal or not, with a site visit between. */
+export const REALTY_LEAD_STATUSES = ["new", "contacted", "site_visit", "won", "lost"] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number] | (typeof REALTY_LEAD_STATUSES)[number];
 
 export interface Gap {
   id: string;
@@ -282,13 +306,15 @@ export function useOverview(slug: string) {
 
 /* ── Leads ──────────────────────────────────────────────────────────── */
 
-export function useLeads(slug: string, status: LeadStatus | "all", q: string) {
+/** `assigned`: "me", "none" or a user id; omitted means everyone's. */
+export function useLeads(slug: string, status: LeadStatus | "all", q: string, assigned?: string) {
   return useQuery({
-    queryKey: [...k.leads(slug), status, q],
+    queryKey: [...k.leads(slug), status, q, assigned ?? "any"],
     queryFn: () => {
       const params = new URLSearchParams();
       if (status !== "all") params.set("status", status);
       if (q.trim()) params.set("q", q.trim());
+      if (assigned) params.set("assigned", assigned);
       return api<{ leads: Lead[]; byStatus: Record<string, number> }>(`/api/hotels/${slug}/leads?${params}`);
     },
     placeholderData: (previous) => previous,
@@ -298,8 +324,8 @@ export function useLeads(slug: string, status: LeadStatus | "all", q: string) {
 export function useUpdateLead(slug: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: LeadStatus }) =>
-      send<{ lead: Lead }>("PATCH", `/api/hotels/${slug}/leads/${id}`, { status }),
+    mutationFn: ({ id, ...change }: { id: string; status?: LeadStatus; assignedTo?: string | null }) =>
+      send<{ lead: Lead }>("PATCH", `/api/hotels/${slug}/leads/${id}`, change),
     onSettled: () => {
       void client.invalidateQueries({ queryKey: k.leads(slug) });
       void client.invalidateQueries({ queryKey: k.overview(slug) });
